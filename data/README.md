@@ -7,13 +7,27 @@ Les images restent **locales** (ignorées par git) ; seuls les manifestes peuven
 data/
 ├─ captures.txt              ← LE fichier à remplir (1 ligne = 1 capture)
 ├─ crops/
-│  ├─ motogp24/              ← captures déjà recadrées (PNG/JPG/WebP)
-│  └─ motogp20/
+│  ├─ motogp24/              ← captures MotoGP 24 déjà recadrées (PNG/JPG/WebP)
+│  ├─ motogp20/              ← captures MotoGP 20 déjà recadrées (test de généralisation)
+│  └─ fullscreen/            ← captures NON recadrées (test de refus / futur auto-crop)
 ├─ results/                  ← snapshots des pages de résultats officiels (optionnel mais recommandé)
-├─ annotations/              ← vérité terrain exportée / corrigée (JSONL)
+├─ annotations/              ← vérité terrain locale (ignorée par git), par jeu : real/, motogp20/…
 ├─ inbox/                    ← dépôt rapide, non suivi par git
 └─ synthetic/                ← généré par training/generate_tables.py (non suivi)
 ```
+
+## Dossiers de dépôt (résumé)
+
+| Dossier | Quoi déposer | Ce que j'en fais |
+|---|---|---|
+| `crops/motogp24/` | captures MotoGP 24 recadrées (déjà 11 captures) | golden set réel + fine-tune |
+| `crops/motogp20/` | captures MotoGP 20 **recadrées** (même cadrage) | vérité terrain lue à l'écran, éval dédiée hors MotoGP 24, fine-tune si utile |
+| `crops/fullscreen/` | captures **plein écran** non recadrées | test de robustesse (doit ne rien inventer) ; pas dans le golden set |
+| `inbox/` | dépôt en vrac, non suivi | je trie vers le bon dossier |
+
+**Pas besoin de saisir les résultats à la main** : je lis l'écran pour créer les annotations
+(vérité terrain) dans `data/annotations/<jeu>/`, en recoupant les pages officielles quand elles
+existent — en cas de divergence, **l'écran fait foi** (badges, pseudos, statuts affichés).
 
 ## 1. Le format des captures (`captures.txt`)
 
@@ -37,7 +51,7 @@ crops/motogp20/quali_001.png | motogp20 | quali | https://exemple.fr/resultats/1
 - Les lignes vides et celles commençant par `#` sont ignorées.
 - Vérifie ton manifeste avec `npm run check-data` (fichiers présents, dimensions, URLs, sessions).
 
-## 2. Le cadrage attendu (important)
+## 2. Le cadrage attendu (important, pour `motogp20` et `motogp24`)
 
 Les modèles sont entraînés **uniquement sur le bloc de résultats recadré** :
 
@@ -53,17 +67,16 @@ Exemple visuel : l’image d’exemple sur le site (`/samples/guide.png`) ou la 
 
 ## 3. Ce qui se passe ensuite
 
-1. Je lis `captures.txt`, je récupère les résultats des pages et je les aligne avec chaque capture.
-2. Les divergences (pénalité, DSQ, mise à jour tardive) sont remontées et vérifiées.
-3. Les captures réelles servent :
-   - de **golden set** (évaluation honnête, jamais utilisé à l'entraînement) ;
-   - de **set de fine-tuning** pour adapter les modèles synthétiques à la vraie police,
-     aux vrais badges et aux vraies couleurs.
+1. Je lis `captures.txt`, je lis chaque capture à l'écran et je recoupe avec les résultats officiels.
+2. Les divergences (pénalité, DSQ, mise à jour tardive, badges différents) sont vérifiées ;
+   la vérité suit **l'image**.
+3. Les captures réelles servent de **golden set** (évaluation) et de **set de fine-tuning**
+   (crops normalisés exportés via `npm run export-real`).
 4. Les captures modifiées par IA (« stock bonus ») vont dans un bac `synth-ia`,
    sont vérifiées visuellement avant usage et ne sont **jamais** comptées dans les métriques réelles.
 
-## 4. Annotations / corrections
+## 4. Annotations
 
-Les exports JSON du site (après revue éventuelle) peuvent être déposés dans
-`data/annotations/`. Une fois les données réelles arrivées, un script convertira
-ces annotations en crops d'entraînement (mêmes prétraitements que l'inférence).
+La vérité terrain locale est dans `data/annotations/` (ignorée par git, voir
+`data/annotations/README.md`) : `real/` pour MotoGP 24, `motogp20/` à créer quand les
+captures MotoGP 20 arriveront.

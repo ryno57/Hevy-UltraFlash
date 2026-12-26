@@ -9,7 +9,7 @@ Dépose une capture **déjà recadrée** (colonne position → meilleur tour) : 
 - **Prudent par design** : un chiffre douteux n'est jamais inventé — il passe en `low_confidence` et apparaît dans la liste des points à vérifier.
 - **Hébergement statique** : prévu pour Vercel Hobby (aucune fonction serverless, aucun coût de calcul).
 
-> **Build 1.2.0** : toute la chaîne est fonctionnelle et testée sur **11 vraies captures MotoGP 24** (Japon, Thaïlande, USA, Portugal, Tchéquie — 126 lignes). Le modèle **`numeric` UltraFlash v1.2.0** est pré-entraîné sur tableaux synthétiques puis **fine-tuné sur ces captures réelles** ; le modèle `names` reste synthétique v1.0.0 (optionnel). **Ton site résout le nom officiel via le numéro** ; les champs critiques sont position, numéro, résultat/écart et meilleur tour. ⚠️ Fine-tune réel **in-sample** : la tenue hors captures vues reste à confirmer avec de nouvelles captures/circuits.
+> **Build 1.2.1** : toute la chaîne est fonctionnelle et testée sur **11 vraies captures MotoGP 24** (Japon, Thaïlande, USA, Portugal, Tchéquie — 126 lignes). Le modèle **`numeric` UltraFlash v1.2.0** est pré-entraîné sur tableaux synthétiques puis **fine-tuné sur ces captures réelles** ; le modèle `names` reste synthétique v1.0.0 (optionnel). **Ton site résout le nom officiel via le numéro** ; les champs critiques sont position, numéro, résultat/écart et meilleur tour. ⚠️ Fine-tune réel **in-sample** : la tenue hors captures vues reste à confirmer avec de nouvelles captures/circuits (dépôt MotoGP 20 : `data/crops/motogp20/`, plein écran : `data/crops/fullscreen/`).
 
 ---
 
@@ -169,12 +169,12 @@ L'IA **propose**, l'humain **retouche quelques secondes**, le site **enregistre*
 Tout est décrit dans [`data/README.md`](data/README.md) :
 
 1. Recadre chaque capture selon la spec (position → meilleur tour, toutes les lignes, sans panneau pilote/drapeaux/écuries).
-2. Dépose les images dans `data/crops/motogp24/` et `data/crops/motogp20/`.
-3. Remplis `data/captures.txt` : `fichier | jeu | session | url_resultats | notes`.
+2. Dépose les images dans `data/crops/motogp24/` et `data/crops/motogp20/` (captures recadrées), ou dans `data/crops/fullscreen/` pour des captures plein écran non recadrées (test de refus).
+3. Remplis `data/captures.txt` : `fichier | jeu | session | url_resultats | notes` (pas besoin d'écrire les résultats : ils sont relus sur l'écran pour créer la vérité terrain).
 4. Lance `npm run check-data`.
 5. Idéalement, garde un snapshot des pages de résultats dans `data/results/`.
 
-Les images restent **hors git** (ignorées). Ensuite : alignement avec les résultats officiels, golden set réel, calibration du profil de layout et des seuils, fine-tune des modèles. Les captures modifiées par IA sont bienvenues comme **stock de robustesse séparé** (`synth-ia`), jamais dans le golden set réel.
+Les images restent **hors git** (ignorées). Ensuite : vérité terrain lue sur l'écran + recoupement officiel, évaluation, fine-tune. Les captures modifiées par IA sont bienvenues comme **stock de robustesse séparé** (`synth-ia`), jamais dans le golden set réel.
 
 ---
 

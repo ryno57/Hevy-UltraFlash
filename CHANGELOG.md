@@ -2,6 +2,15 @@
 
 Toutes les évolutions notables sont listées ici. Format des commits : `Build X.Y.Z — résumé`.
 
+## Build 1.2.1 — 2026-12-26
+
+### Dossiers de dépôt pour les prochaines captures
+
+- `data/crops/motogp20/` : captures **MotoGP 20 recadrées** (test de généralisation hors MotoGP 24) — README de dépôt ajouté.
+- `data/crops/fullscreen/` : captures **plein écran non recadrées** (test de refus propre / futur auto-crop) — README de dépôt ajouté ; hors golden set et hors entraînement.
+- `data/README.md` : arborescence et consignes mises à jour ; rappel que la vérité terrain est relue **sur l'écran** (pas de saisie manuelle nécessaire).
+- Aucun changement de code ni de modèle (`modelVersion` reste 1.2.0).
+
 ## Build 1.2.0 — 2026-12-26
 
 ### Golden set réel étendu + fine-tune du modèle numérique (UltraFlash 1.2.0)

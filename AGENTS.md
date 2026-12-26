@@ -6,7 +6,7 @@
 
 - **Hevy** = l'IA / le produit / l'application web.
 - **UltraFlash** = la famille de modèles actuelle (rapide, légère : 2 CRNN, ~1,8 Mo).
-- Version courante : **Build 1.2.0** (`package.json`, `apps/web/src/lib/brand.ts`, `CHANGELOG.md`). Modèle livré : **UltraFlash 1.2.0** (`manifest.json.modelVersion`) — `numeric` fine-tuné sur le réel (Build 1.2.0), `names` toujours synthétique v1.0.0 (poids du Build 1.0.0).
+- Version courante : **Build 1.2.1** (`package.json`, `apps/web/src/lib/brand.ts`, `CHANGELOG.md`). Modèle livré : **UltraFlash 1.2.0** (`manifest.json.modelVersion`) — `numeric` fine-tuné sur le réel (Build 1.2.0), `names` toujours synthétique v1.0.0 (poids du Build 1.0.0).
 - Interface en **français**, code/identifiants/commentaires en **anglais** (les docs sont en français).
 
 ## État actuel (à tenir à jour)
