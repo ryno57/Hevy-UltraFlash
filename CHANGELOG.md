@@ -2,6 +2,17 @@
 
 Toutes les évolutions notables sont listées ici. Format des commits : `Build X.Y.Z — résumé`.
 
+## Build 1.1.0 — 2026-12-26
+
+### Bloc 1 — Décodage CTC contraint par grammaire de champ
+
+- **Grammaires de format** (`packages/core/src/grammar.ts`, miroir des règles de `parse.ts`) par colonne numérique : position et numéro = chiffres bornés ; résultat = temps (`m:ss.mmm`, `h:mm:ss.mmm`), écarts (`+s.mmm`, `+m:ss.mmm`), `+N LAP(S)`, statuts (`NC`, `DNF`, `DNS`, `DSQ`, `DQ`, `RET`, `OUT`, `WD`), placeholders ; meilleur tour = temps ou placeholder. Le pilote reste en texte libre (pas de grammaire).
+- **Décodage Viterbi CTC contraint** (`decodeCtcConstrained` dans `packages/ocr/src/ctc.ts`) : si — et seulement si — la sortie gloutonne est **invalide** pour la grammaire de sa colonne, on recherche le meilleur chemin dont la chaîne repliée est valide (`isPrefix` / `isAccepted`), faisceau 32. Aucun chemin valide ⇒ repli sur le glouton (jamais de chaîne inventée de toutes pièces).
+- **Confiance conservatrice** : une réparation s'écarte forcément de l'argmax (probabilité ≤ 0,5) ; `confidence` est la probabilité minimale des classes sélectionnées sur toutes les frames, donc une chaîne réparée reste toujours sous le seuil `numeric = 0,80` → `low_confidence`, `ms`/`value` restent `null`. Le `raw` devient un candidat au format plausible pour la retouche humaine.
+- **Gain mesuré** : les 60 lignes réelles restent à **54/60 (90 %)** lignes cœur exactes et **0 erreur silencieuse acceptée** ; seule la ligne au chrono illisible change de `raw` : `0:356` (invalide) → `0:35.66` (format valide, confiance 0,006, toujours signalée à vérifier). Synthétique inchangé (59/62, 95,2 %).
+- **Tests** : 53 tests (`grammar.test.ts` + décodage contraint dans `ctc.test.ts`).
+- **Docs** : invariant « jamais de chiffre inventé » précisé pour les réparations grammaire ; contrat de synchronisation `grammar.ts` ↔ `parse.ts`.
+
 ## Build 1.0.2 — 2026-12-26
 
 ### Le pilote devient optionnel, le cœur chiffré devient la priorité

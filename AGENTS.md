@@ -6,18 +6,19 @@
 
 - **Hevy** = l'IA / le produit / l'application web.
 - **UltraFlash** = la famille de modèles actuelle (rapide, légère : 2 CRNN, ~1,8 Mo).
-- Version courante : **Build 1.0.2** (`package.json`, `apps/web/src/lib/brand.ts`, `CHANGELOG.md`). Modèle livré : **UltraFlash 1.0.0** (`manifest.json.modelVersion`), poids inchangés depuis le Build 1.0.0.
+- Version courante : **Build 1.1.0** (`package.json`, `apps/web/src/lib/brand.ts`, `CHANGELOG.md`). Modèle livré : **UltraFlash 1.0.0** (`manifest.json.modelVersion`), poids inchangés depuis le Build 1.0.0.
 - Interface en **français**, code/identifiants/commentaires en **anglais** (les docs sont en français).
 
 ## État actuel (à tenir à jour)
 
 - Pipeline complet fonctionnel : upload/collage → layout → encre → OCR (ONNX Web Worker) → parsing/validation → revue → JSON/CSV.
 - Modèles `UltraFlash v1.0.0` entraînés **uniquement sur du synthétique** (voir `training/README.md`).
-- **Test réel Build 1.0.1/1.0.2** : 5 captures MotoGP 24 (Japon + Thaïlande, quali/course, 60 lignes, vérité dans `data/annotations/real/` — ignorée par git). Champs critiques : positions 100 %, résultat 100 %, meilleur tour 98,3 % (+1 signalé), numéros 91,7 % (+5 signalés, tous justes) → **54/60 (90 %) lignes cœur exactes**, **0 erreur silencieuse** sur positions/chronos/numéros. Pilote optionnel : 85 % exact (9 écarts `Y`↔`V`, `▲`→`4`), non bloquants, sans impact pour le site qui résout par le numéro.
+- **Test réel Build 1.0.1/1.0.2/1.1.0** : 5 captures MotoGP 24 (Japon + Thaïlande, quali/course, 60 lignes, vérité dans `data/annotations/real/` — ignorée par git). Champs critiques : positions 100 %, résultat 100 %, meilleur tour 98,3 % (+1 signalé), numéros 91,7 % (+5 signalés, tous justes) → **54/60 (90 %) lignes cœur exactes**, **0 erreur silencieuse** sur positions/chronos/numéros. Pilote optionnel : 85 % exact (9 écarts `Y`↔`V`, `▲`→`4`), non bloquants, sans impact pour le site qui résout par le numéro.
+- **Décodage contraint (Build 1.1.0)** : les colonnes numériques ont une grammaire de format (`grammar.ts`) ; seule une sortie gloutonne invalide est réparée par Viterbi contraint, et sa confiance conservatrice la maintient toujours `low_confidence` (ex. réel : `0:356` → `0:35.66`, toujours signalé).
 - **Flux produit** : l'IA **propose** (champs critiques + pilote indicatif), l'humain **retouche quelques secondes** avant sauvegarde dans le site. Le principal gain attendu est la saisie des chronos/écarts (sinon ~20 min à la main).
 - Les exemples et le guide de cadrage du site sont des images **synthétiques** temporaires (`apps/web/public/samples/`) ; les captures réelles sont dans `data/crops/motogp24/` (ignorées par git).
 - Les données réelles sont ignorées par git (voir `.gitignore`) : ne jamais committer d'images de captures ni de résultats personnels.
-- Prochain gros lot : plus de captures réelles + golden set élargi, puis fine-tune du **modèle numérique en priorité** (chronos, gaps, badges) et calibration des seuils ; le modèle de noms reste secondaire (optionnel). Objectif Build 1.1.0.
+- Blocs d'amélioration sans réentraînement (série Build 1.1.x) : 1.1.0 = décodage contraint par grammaire ; prochains blocs = cohérence inter-champs/inter-lignes, calibration des seuils par champ, TTA adaptative sur crops douteux, garde-fou qualité d'entrée ; puis fine-tune du **modèle numérique en priorité** (chronos, gaps, badges) dès que le golden set réel est élargi. Le modèle de noms reste secondaire (optionnel).
 
 ## Carte des fichiers (où chercher quoi)
 
@@ -31,10 +32,11 @@
 | Modifier la géométrie (lignes, colonnes, profil) | `packages/core/src/profile.ts`, `packages/core/src/layout.ts` (+ miroir `training/synthetic_tables.py`) |
 | Modifier l'extraction d'encre / normalisation | `packages/core/src/ink.ts` (+ miroir `training/ink.py`, constantes dans `AGENTS.md`) |
 | Modifier le parsing des temps/statuts | `packages/core/src/parse.ts` (+ tests `parse.test.ts`) |
+| Modifier les grammaires de format (décodage contraint) | `packages/core/src/grammar.ts` (+ tests `grammar.test.ts`) — miroir de `parse.ts` |
 | Modifier les règles de cohérence / revue | `packages/core/src/validate.ts`, `packages/core/src/pipeline.ts` |
 | Modifier le schéma JSON | `packages/core/src/types.ts` (+ README « Format JSON », `eval.ts`, tests) |
 | Modifier les labels/hints de l'UI | `apps/web/src/lib/hints.ts`, `apps/web/src/lib/edits.ts`, `components/ScoreCell.tsx` |
-| Modifier le décodage CTC / manifeste | `packages/ocr/src/ctc.ts`, `packages/ocr/src/onnx.ts` |
+| Modifier le décodage CTC / manifeste | `packages/ocr/src/ctc.ts`, `packages/ocr/src/onnx.ts` (+ tests `ctc.test.ts`) |
 | Générer des données / entraîner | `training/` (voir tableau ci-dessous et `training/README.md`) |
 | Évaluer / débugger une image en CLI | `tools/eval.ts`, `tools/run-image.ts`, `tools/node-io.ts` |
 | Vérifier le manifeste de captures | `tools/check-captures.ts` ; spec dans `data/README.md` |
@@ -73,10 +75,12 @@ data/                     Zone de dépôt des vraies captures (images ignorées 
 4. **Fichiers modèles** — `ultraflash-numeric.onnx`, `ultraflash-names.onnx` ; chemins référencés par `manifest.json` et `training/train.py` (`MODEL_FILES`). Un modèle ré-entraîné doit garder la même largeur/hauteur ou le manifeste doit être mis à jour (le core vérifie la taille des crops).
 5. **Schéma JSON** — `schema: 1` dans `packages/core/src/types.ts`. Un changement incompatible = Build majeure (`2.0.0`) + README + tests + `tools/eval.ts`.
 6. **Identité / version** — `package.json`, `apps/web/src/lib/brand.ts` (`APP_VERSION`), `CHANGELOG.md` portent le **Build** applicatif ; `manifest.json.modelVersion` porte la version des **poids** du modèle (mise à jour par `train.py`, qui lit la version du `package.json` au moment de l'export). Un Build qui ne réentraîne pas les modèles ne change pas `modelVersion`.
+7. **Grammaires de format** — `packages/core/src/grammar.ts` ↔ `packages/core/src/parse.ts` : toute évolution d'un format accepté par le parseur doit être répercutée dans la grammaire (et ses tests), sinon une sortie pourtant valide serait considérée invalide et « réparée » à tort. La grammaire ne doit jamais être plus stricte que le parseur.
 
 ## Règles métier / invariants
 
 - **Jamais de chiffre inventé** : si la confiance est sous le seuil ou le format invalide, `status` n'est pas `ok` et `ms`/`value` restent `null` ; l'UI le signale dans `review.fields`. Le site ne doit **jamais** utiliser une valeur dont `status !== 'ok'`. Ne pas contourner.
+- **Réparation grammaire** : le décodage contraint ne s'active que si la sortie gloutonne est invalide ; sa `confidence` (probabilité minimale des classes choisies sur toutes les frames) est ≤ 0,5 dès qu'il s'écarte de l'argmax, donc toujours sous les seuils par défaut → `low_confidence`, jamais `ok`. Le `raw` réparé aide la retouche, il n'est pas une valeur fiable.
 - **Pilote = optionnel / indicatif** : `driver` reste dans le JSON (valeur, `raw`, confiance, `status`, `match`) mais ses doutes **ne sont pas** dans `review.fields` et ne bloquent jamais l'export. Le site retrouve le nom officiel via le **numéro** dans sa base ; le texte du pilote sert de bonus / départage (ex. deux pilotes avec le badge `4` : Tondisex et Latola).
 - **Validité métier** : `review.fields` ne contient que les champs critiques (`pos`, `number`, `result`, `bestLap`). `review.needed === false` = tous les champs critiques sûrs et cohérents ; le pilote peut malgré tout être imparfait.
 - **Doublons de numéros** : le numéro affiché n'est pas unique (cf. `4` pour deux pilotes) et peut différer de la page officielle (cf. Japon Venn/INUX/Zorreezy) ; ne jamais assumer que `numéro → pilote` est bijectif ni identique aux résultats officiels.
@@ -93,7 +97,7 @@ data/                     Zone de dépôt des vraies captures (images ignorées 
 
 ```bash
 npm run dev / build / preview
-npm test                  # 43 tests (Vitest)
+npm test                  # 53 tests (Vitest)
 npm run typecheck
 npm run eval              # fixtures/synthetic ; affiche aussi « Core rows exact » (pilote ignoré)
 npm run run-image -- <image> --session race --debug

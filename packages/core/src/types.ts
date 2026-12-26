@@ -166,6 +166,8 @@ export interface InkCrop {
   tightBox: Box | null;
   /** True when the cell was too dark / blank to contain ink. */
   textRatio: number;
+  /** Source column, when known: drives format-constrained decoding. */
+  kind?: CellKind;
 }
 
 export interface PreparedCell {
@@ -178,7 +180,11 @@ export interface PreparedCell {
 
 export interface Recognition {
   text: string;
-  /** Mean per-character probability of emitted characters (0..1). */
+  /**
+   * Mean per-character probability (0..1). For a grammar-repaired decoding
+   * (greedy string was not structurally valid) it is the minimum selected
+   * frame probability instead, so a repair never looks more certain than it is.
+   */
   confidence: number;
   /** Minimum per-character probability (0..1). */
   minConfidence: number;

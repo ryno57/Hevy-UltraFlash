@@ -1,4 +1,5 @@
 ﻿import type { InkCrop, Recognition, RecognizeBatch } from '@hevy/core';
+import { cellGrammar } from '@hevy/core';
 import { decodeCtcBatch } from './ctc';
 
 export type OcrTask = 'numeric' | 'names';
@@ -130,7 +131,11 @@ export async function createOnnxRecognizer(options: OnnxRecognizerOptions): Prom
         `Unexpected output shape for "${task}": ${dims.join('x')} (expected [T, ${batch}, ${numClasses}])`,
       );
     }
-    return decodeCtcBatch(output.data, dims, chars);
+    const grammars =
+      task === 'numeric'
+        ? crops.map((crop) => (crop.kind ? cellGrammar(crop.kind) : null))
+        : undefined;
+    return decodeCtcBatch(output.data, dims, chars, grammars);
   };
 
   return { recognize, manifest };

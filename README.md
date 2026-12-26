@@ -9,7 +9,7 @@ Dépose une capture **déjà recadrée** (colonne position → meilleur tour) : 
 - **Prudent par design** : un chiffre douteux n'est jamais inventé — il passe en `low_confidence` et apparaît dans la liste des points à vérifier.
 - **Hébergement statique** : prévu pour Vercel Hobby (aucune fonction serverless, aucun coût de calcul).
 
-> **Build 1.0.2** : toute la chaîne est fonctionnelle et testée, y compris sur **5 vraies captures MotoGP 24** (Japon + Thaïlande). Les modèles livrés sont **UltraFlash v1.0.0**, entraînés pour l'instant sur des **tableaux synthétiques** ; le test réel a servi à corriger l'extraction d'encre et la géométrie, pas encore à réentraîner les réseaux. **Le pilote est optionnel/indicatif** : ton site résout le nom officiel via le numéro ; les champs critiques sont position, numéro, résultat/écart et meilleur tour.
+> **Build 1.1.0** : toute la chaîne est fonctionnelle et testée, y compris sur **5 vraies captures MotoGP 24** (Japon + Thaïlande). Les modèles livrés sont **UltraFlash v1.0.0**, entraînés pour l'instant sur des **tableaux synthétiques** ; le test réel a servi à corriger l'extraction d'encre, la géométrie et le décodage (grammaire de format), pas encore à réentraîner les réseaux. **Le pilote est optionnel/indicatif** : ton site résout le nom officiel via le numéro ; les champs critiques sont position, numéro, résultat/écart et meilleur tour.
 
 ---
 
@@ -47,7 +47,7 @@ Pour le développement IA (Python) : `pip install -r training/requirements.txt`,
 | **Import** | Glisser-déposer, sélecteur, collage Ctrl+V, 2 exemples intégrés, guide de cadrage visuel |
 | **Layout** | Lignes détectées par activité de l'encre, ancrage sur la colonne des badges, colonnes à l'échelle du pas de ligne — testé de 768 à 1536 px et 7 à 12 lignes |
 | **Encre** | Fond local par cellule : ligne joueur rouge, textes orange/rouge, badges clairs ou foncés, tuile noire du meilleur tour |
-| **OCR** | `ultraflash-numeric.onnx` (positions, n° de badge, temps, écarts, statuts) + `ultraflash-names.onnx` (pilotes, accents, `♥`, `▲`), un batch par tâche, CTC glouton avec confiance |
+| **OCR** | `ultraflash-numeric.onnx` (positions, n° de badge, temps, écarts, statuts) + `ultraflash-names.onnx` (pilotes, accents, `♥`, `▲`), un batch par tâche, CTC glouton avec confiance ; décodage contraint par grammaire de format pour les colonnes numériques (une sortie gloutonne invalide est réparée en candidat valide toujours signalé `low_confidence`) |
 | **Parsing** | `mm:ss.mmm`, `h:mm:ss.mmm`, virgule/point, `+S.mmm`, `+M:SS.mmm`, `+1LAP`, `NC/DNF/DNS/DSQ/DQ/RET/OUT/WD`, placeholder `--:--.---` |
 | **Validation** | Seuils de confiance, positions strictement croissantes, écarts non décroissants, `fastestVisible` = plus petit tour valide visible, plages plausibles, liste de points à revoir |
 | **Revue** | Tableau éditable, statuts visuels par cellule, overlay des zones lues, cohérence recalculée à chaque frappe |
@@ -141,10 +141,10 @@ Captures : Japon (quali + course) et Thaïlande (quali en 2 crops complémentair
 | Pilote | **optionnel / indicatif** | 85,0 % | — (jamais bloquant) | 9 |
 
 - **54 / 60 (90 %) lignes « cœur » exactes** : position, numéro, résultat, meilleur tour. **6 lignes à revoir** (5 badges à confiance faible dont la valeur brute est juste, 1 chrono à corriger). Latence pipeline ~200 ms en Node sur ce PC.
-- **Zéro erreur silencieuse** sur positions, chronos, écarts et numéros.
+- **Zéro erreur silencieuse** sur positions, chronos, écarts et numéros. Depuis le Build 1.1.0 (décodage contraint par grammaire), le seul chrono illisible (`0:356`) est « réparé » en `0:35.66`, format valide mais confiance 0,006 → toujours marqué `low_confidence` et à corriger par l'humain ; jamais auto-accepté.
 - Les 9 écarts de pilotes sont `Duży DYM` lu `DVM`/`DVYM` (4×), `ZORREEZY` lu `ZORREEZV` (1×) et le symbole `▲` lu `4` (4×). Ils **ne bloquent plus la revue** : ton site résout le nom par le numéro, le texte du pilote sert de bonus/départage.
 - Les pages officielles Lote League divergent parfois de l'écran (Venn/INUX/Zorreezy au Japon) : la vérité d'entraînement suit la capture, pas la page. De même, un numéro n'est pas unique (deux pilotes en `#4` en Thaïlande).
-- **Prochaine étape** : élargir le golden set réel (plus de captures, autres circuits), fine-tuner le **modèle numérique** en priorité (chronos/gaps/badges), recalibrer les seuils, puis Build 1.1.0.
+- **Prochaine étape** : blocs d'amélioration sans réentraînement (série Build 1.1.x : cohérence inter-champs, calibration des seuils par champ, TTA adaptative), puis fine-tune du **modèle numérique** dès que le golden set réel est élargi (plus de captures, autres circuits).
 
 ---
 
@@ -198,4 +198,4 @@ Limites Vercel Hobby : usage **personnel non commercial**, 100 Go de transfert/m
 - **Synchronisation TS ↔ Python** : constantes d'encre, normalisation et géométrie de référence sont dupliquées volontairement (inférence vs entraînement) et documentées dans `AGENTS.md` ; toute modif doit être faite des deux côtés + tests/retrain.
 - **Polices** : aucune police distribuée. L'entraînement utilise `training/fonts/` (polices libres) puis quelques polices système proches.
 - **Confidentialité** : aucune télémétrie, aucun appel réseau hors chargement des fichiers statiques du site.
-- **Tests** : `parse.test.ts`, `layout.test.ts` (géométrie + encre sur 6 fixtures), `pipeline.test.ts` (orchestration, abstention, layout inconnu), `validate.test.ts` (pole vide en qualifs, non-cascade des positions, `fastestVisible`, pilote non bloquant, score cœur, éval), `ctc.test.ts` — **43 tests**.
+- **Tests** : `parse.test.ts`, `grammar.test.ts` (grammaires de format par colonne), `layout.test.ts` (géométrie + encre sur 6 fixtures), `pipeline.test.ts` (orchestration, abstention, layout inconnu), `validate.test.ts` (pole vide en qualifs, non-cascade des positions, `fastestVisible`, pilote non bloquant, score cœur, éval), `ctc.test.ts` (glouton + décodage contraint par grammaire) — **53 tests**.

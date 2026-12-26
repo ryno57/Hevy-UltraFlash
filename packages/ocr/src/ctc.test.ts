@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { decodeCtcBatch, decodeCtcGreedy } from './ctc';
+import { cellGrammar } from '@hevy/core';
+import { decodeCtcBatch, decodeCtcConstrained, decodeCtcGreedy } from './ctc';
 
 /** Build logits [T, B, C] where each timestep peaks on `classes[t]` (+1e-3 noise). */
 function makeLogits(seqs: number[][], numClasses: number): { data: Float32Array; dims: number[] } {
@@ -64,5 +65,66 @@ describe('CTC greedy decoding', () => {
     const { data } = makeLogits([[1, 1, 0, 2]], chars.length + 1);
     const single = decodeCtcGreedy(data, 4, 1, chars.length + 1, 0, chars);
     expect(single.text).toBe('AB');
+  });
+});
+
+describe('CTC grammar-constrained decoding', () => {
+  const CHARS = '0123456789:+-.ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  const CLASSES = CHARS.length + 1;
+  const cls = (ch: string) => CHARS.indexOf(ch) + 1;
+
+  /**
+   * One frame per character with a peaky distribution. `tweaks` adds
+   * runner-up logits at given frame indices (below the 8.0 argmax).
+   */
+  function spell(text: string, tweaks: Record<number, Record<number, number>> = {}) {
+    const T = text.length;
+    const data = new Float32Array(T * CLASSES).fill(-20);
+    for (let t = 0; t < T; t++) {
+      data[t * CLASSES + cls(text[t])] = 8;
+      for (const [c, logit] of Object.entries(tweaks[t] ?? {})) {
+        data[t * CLASSES + Number(c)] = logit;
+      }
+    }
+    return { data, dims: [T, 1, CLASSES] as number[] };
+  }
+
+  it('leaves a structurally valid greedy string untouched', () => {
+    const { data, dims } = spell('01:26.438');
+    const out = decodeCtcBatch(data, dims, CHARS, [cellGrammar('bestLap')]);
+    expect(out[0].text).toBe('01:26.438');
+    expect(out[0].confidence).toBeGreaterThan(0.99);
+  });
+
+  it('repairs an invalid greedy string to the best valid path, flagged low confidence', () => {
+    // Greedy reads "01:26438" (missing decimal point). The same frame has
+    // '.' as a strong runner-up and yields the valid time "01:26.38".
+    const { data, dims } = spell('01:26438', { 5: { [cls('.')]: 7.7 } });
+    const out = decodeCtcBatch(data, dims, CHARS, [cellGrammar('bestLap')]);
+    expect(out[0].text).toBe('01:26.38');
+    // The repair picked a non-argmax class, so it must never pass 0.8.
+    expect(out[0].confidence).toBeLessThan(0.5);
+  });
+
+  it('repairs a badge reading that contains a stray letter', () => {
+    // Greedy "8B" -> valid "86" using the B-frame runner-up digit 6.
+    const { data, dims } = spell('8B', { 1: { [cls('6')]: 7.5 } });
+    const out = decodeCtcBatch(data, dims, CHARS, [cellGrammar('number')]);
+    expect(out[0].text).toBe('86');
+    expect(out[0].confidence).toBeLessThan(0.8);
+  });
+
+  it('falls back to greedy when no valid path exists', () => {
+    const { data, dims } = spell('ABC');
+    const grammar = cellGrammar('bestLap')!;
+    expect(decodeCtcConstrained(data, 3, 1, CLASSES, 0, CHARS, grammar)).toBeNull();
+    expect(decodeCtcBatch(data, dims, CHARS, [grammar])[0].text).toBe('ABC');
+  });
+
+  it('collapses repeated characters like greedy CTC', () => {
+    const grammar = cellGrammar('number')!;
+    const { data } = spell('112');
+    const out = decodeCtcConstrained(data, 3, 1, CLASSES, 0, CHARS, grammar);
+    expect(out?.text).toBe('12');
   });
 });

@@ -343,6 +343,7 @@ export function extractCellInk(
     empty: true,
     tightBox: null,
     textRatio: 0,
+    kind,
   });
   if (cw <= 0 || ch <= 0) return emptyCrop();
 
@@ -412,5 +413,6 @@ export function extractCellInk(
     empty: false,
     tightBox,
     textRatio: normalized.textRatio,
+    kind,
   };
 }
