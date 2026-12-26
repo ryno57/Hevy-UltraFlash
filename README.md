@@ -9,7 +9,7 @@ Dépose une capture **déjà recadrée** (colonne position → meilleur tour) : 
 - **Prudent par design** : un chiffre douteux n'est jamais inventé — il passe en `low_confidence` et apparaît dans la liste des points à vérifier.
 - **Hébergement statique** : prévu pour Vercel Hobby (aucune fonction serverless, aucun coût de calcul).
 
-> **Build 1.1.0** : toute la chaîne est fonctionnelle et testée, y compris sur **5 vraies captures MotoGP 24** (Japon + Thaïlande). Les modèles livrés sont **UltraFlash v1.0.0**, entraînés pour l'instant sur des **tableaux synthétiques** ; le test réel a servi à corriger l'extraction d'encre, la géométrie et le décodage (grammaire de format), pas encore à réentraîner les réseaux. **Le pilote est optionnel/indicatif** : ton site résout le nom officiel via le numéro ; les champs critiques sont position, numéro, résultat/écart et meilleur tour.
+> **Build 1.1.1** : toute la chaîne est fonctionnelle et testée, y compris sur **5 vraies captures MotoGP 24** (Japon + Thaïlande). Les modèles livrés sont **UltraFlash v1.0.0**, entraînés pour l'instant sur des **tableaux synthétiques** ; le test réel a servi à corriger l'extraction d'encre, la géométrie et le décodage (grammaire de format, cohérence inter-champs), pas encore à réentraîner les réseaux. **Le pilote est optionnel/indicatif** : ton site résout le nom officiel via le numéro ; les champs critiques sont position, numéro, résultat/écart et meilleur tour.
 
 ---
 
@@ -144,7 +144,7 @@ Captures : Japon (quali + course) et Thaïlande (quali en 2 crops complémentair
 - **Zéro erreur silencieuse** sur positions, chronos, écarts et numéros. Depuis le Build 1.1.0 (décodage contraint par grammaire), le seul chrono illisible (`0:356`) est « réparé » en `0:35.66`, format valide mais confiance 0,006 → toujours marqué `low_confidence` et à corriger par l'humain ; jamais auto-accepté.
 - Les 9 écarts de pilotes sont `Duży DYM` lu `DVM`/`DVYM` (4×), `ZORREEZY` lu `ZORREEZV` (1×) et le symbole `▲` lu `4` (4×). Ils **ne bloquent plus la revue** : ton site résout le nom par le numéro, le texte du pilote sert de bonus/départage.
 - Les pages officielles Lote League divergent parfois de l'écran (Venn/INUX/Zorreezy au Japon) : la vérité d'entraînement suit la capture, pas la page. De même, un numéro n'est pas unique (deux pilotes en `#4` en Thaïlande).
-- **Prochaine étape** : blocs d'amélioration sans réentraînement (série Build 1.1.x : cohérence inter-champs, calibration des seuils par champ, TTA adaptative), puis fine-tune du **modèle numérique** dès que le golden set réel est élargi (plus de captures, autres circuits).
+- **Prochaine étape** : blocs d'amélioration sans réentraînement (série Build 1.1.x : calibration des seuils par champ, TTA adaptative, garde-fou qualité d'entrée), puis fine-tune du **modèle numérique** dès que le golden set réel est élargi (plus de captures, autres circuits).
 
 ---
 
@@ -198,4 +198,5 @@ Limites Vercel Hobby : usage **personnel non commercial**, 100 Go de transfert/m
 - **Synchronisation TS ↔ Python** : constantes d'encre, normalisation et géométrie de référence sont dupliquées volontairement (inférence vs entraînement) et documentées dans `AGENTS.md` ; toute modif doit être faite des deux côtés + tests/retrain.
 - **Polices** : aucune police distribuée. L'entraînement utilise `training/fonts/` (polices libres) puis quelques polices système proches.
 - **Confidentialité** : aucune télémétrie, aucun appel réseau hors chargement des fichiers statiques du site.
-- **Tests** : `parse.test.ts`, `grammar.test.ts` (grammaires de format par colonne), `layout.test.ts` (géométrie + encre sur 6 fixtures), `pipeline.test.ts` (orchestration, abstention, layout inconnu), `validate.test.ts` (pole vide en qualifs, non-cascade des positions, `fastestVisible`, pilote non bloquant, score cœur, éval), `ctc.test.ts` (glouton + décodage contraint par grammaire) — **53 tests**.
+- **Cohérence (Build 1.1.1)** : une cellule incohérente (valeur invraisemblable, best lap > temps de course, best lap aberrant vs la médiane du crop, écart > temps total, écarts non monotones avec attribution spike/drop, position non croissante) est **rétrogradée** `low_confidence` — valeur/`ms` retirés, `raw` conservé, raison dans `review.fields` — jamais réécrite. Un pic d'écart isolé ne fait pas tomber ses voisins corrects. La relation `écart ≈ bestLap − pole` en qualifs (vraie sur les captures MotoGP 24) n'est pas encore exploitée : le générateur synthétique ne la modélise pas.
+- **Tests** : `parse.test.ts`, `grammar.test.ts` (grammaires de format par colonne), `layout.test.ts` (géométrie + encre sur 6 fixtures), `pipeline.test.ts` (orchestration, abstention, layout inconnu), `validate.test.ts` (pole vide en qualifs, non-cascade des positions, `fastestVisible`, pilote non bloquant, score cœur, éval, règles de cohérence), `ctc.test.ts` (glouton + décodage contraint par grammaire) — **62 tests**.

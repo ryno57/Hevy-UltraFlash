@@ -2,6 +2,21 @@
 
 Toutes les évolutions notables sont listées ici. Format des commits : `Build X.Y.Z — résumé`.
 
+## Build 1.1.1 — 2026-12-26
+
+### Bloc 2 — Cohérence inter-champs / inter-lignes
+
+- **Rétrogradation sans réécriture** : une cellule qui contredit les règles n'est plus seulement signalée — elle passe `low_confidence`, sa valeur (`value`/`ms`) est retirée et son `raw` est conservé ; `review.fields` reçoit la raison. Les règles existantes (`time < 20 s`, `gap > 1 h`, `bestLap` hors `[20 s, 10 min]`) rétrogradent désormais aussi (avant : signalement seul, valeur encore `ok`).
+- **Nouvelles règles de cohérence** :
+  - `bestLap ≤ temps de course` sur la même ligne (hors qualifs, où la pole peut afficher un temps absolu) → `result_before_bestLap` / `bestLap_after_result` ;
+  - best lap aberrant vs la **médiane du crop** (≥ 3 tours valides, ± 25 %) → `bestLap_outlier` (garde-fou contre les lectures de chiffres folles) ;
+  - écart supérieur au temps absolu présent dans le crop → `gap_exceeds_time` ;
+  - monotonie des écarts avec **attribution spike vs drop** : un pic isolé est rétrogradé sans entraîner ses voisins corrects → `gap_not_monotonic` ;
+  - position non strictement croissante → `pos` rétrogradée (`position_not_increasing`) ; un simple `position_gap` (ligne manquante) reste un signalement sans rétrogradation.
+- **Mesures** : réel inchangé — **54/60 (90 %)** lignes cœur, **0 fausse acceptation**, **aucun nouveau signalement** sur les 5 captures ; synthétique inchangé — 59/62 (95,2 %).
+- **Limite connue** : la relation `écart = bestLap − bestLap pole` en qualifications (vraie sur MotoGP 24) n'est pas modélisée par le générateur synthétique actuel ; elle sera ajoutée avec le réalisme synthétique pour ne pas pénaliser les fixtures.
+- **Tests** : 62 tests (règles de cohérence, rétrogradations, attribution spike/drop, non-régression qualifs).
+
 ## Build 1.1.0 — 2026-12-26
 
 ### Bloc 1 — Décodage CTC contraint par grammaire de champ
