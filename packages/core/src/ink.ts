@@ -1,7 +1,7 @@
-import { clamp, regionMedianRgb } from './image';
+﻿import { clamp, regionMedianRgb } from './image';
 import type { Box, CellKind, InkCrop, RGBAImage } from './types';
 
-/** Constants shared with training/ink.py — change in both places. */
+/** Constants shared with training/ink.py â€” change in both places. */
 export const INK_FLOOR = 0.08;
 export const INK_RANGE = 0.92;
 export const INK_THRESHOLD = 0.2;
@@ -11,6 +11,15 @@ export const PAD_X = 4;
 export const PAD_Y = 2;
 /** Outer pixels of a cell ignored when locating the text bbox (row separators, edges). */
 export const BBOX_BORDER = 2;
+/**
+ * Top/bottom fraction of a cell ignored for the bbox: cells span the full row
+ * pitch, so separators and the neighbouring highlighted row can bleed a few
+ * pixels into both ends while text stays vertically centred.
+ */
+export const BBOX_BORDER_Y_FRACTION = 0.15;
+/** A bbox smaller than these fractions of its cell is noise, not text. */
+export const MIN_BBOX_WIDTH_FRACTION = 0.03;
+export const MIN_BBOX_HEIGHT_FRACTION = 0.12;
 
 export type InkRgb = readonly [number, number, number];
 
@@ -18,6 +27,50 @@ export type InkRgb = readonly [number, number, number];
 export function inkValue(dist: number): number {
   const v = (dist / 255 - INK_FLOOR) / INK_RANGE;
   return v <= 0 ? 0 : v >= 1 ? 1 : v;
+}
+
+/**
+ * Per-column median RGB over the cell's vertical span.
+ *
+ * Real captures are semi-transparent rows over a moving 3D background (and
+ * the player row is a red gradient): a single row colour is not a valid
+ * background. Text is thin vertically, so for each x the median across the
+ * row's height is still the local background at that x.
+ */
+export function estimateColumnBackgrounds(image: RGBAImage, box: Box): Uint8Array {
+  const { width, data } = image;
+  const cw = box.x1 - box.x0;
+  const rows = box.y1 - box.y0;
+  const out = new Uint8Array(cw * 3);
+  const histR = new Uint32Array(256);
+  const histG = new Uint32Array(256);
+  const histB = new Uint32Array(256);
+  const target = (rows + 1) >> 1;
+
+  for (let cx = 0; cx < cw; cx++) {
+    histR.fill(0);
+    histG.fill(0);
+    histB.fill(0);
+    let idx = (box.y0 * width + box.x0 + cx) * 4;
+    const stride = width * 4;
+    for (let y = 0; y < rows; y++, idx += stride) {
+      histR[data[idx]]++;
+      histG[data[idx + 1]]++;
+      histB[data[idx + 2]]++;
+    }
+    const median = (hist: Uint32Array): number => {
+      let acc = 0;
+      for (let v = 0; v < 256; v++) {
+        acc += hist[v];
+        if (acc >= target) return v;
+      }
+      return 0;
+    };
+    out[cx * 3] = median(histR);
+    out[cx * 3 + 1] = median(histG);
+    out[cx * 3 + 2] = median(histB);
+  }
+  return out;
 }
 
 /**
@@ -31,18 +84,23 @@ export function normalizeInkCanvas(
   srcH: number,
   targetW: number,
   targetH: number = INPUT_HEIGHT,
+  borderYFraction: number = BBOX_BORDER_Y_FRACTION,
 ): { data: Float32Array; bbox: Box | null; textRatio: number } {
+  const empty = (textRatio: number) => ({ data: new Float32Array(targetW * targetH), bbox: null, textRatio });
   let minX = srcW;
   let minY = srcH;
   let maxX = -1;
   let maxY = -1;
   let inkPixels = 0;
-  // Ignore the outer border of the cell: it can contain a sliver of the row
-  // separator or neighbouring row which would otherwise stretch the bbox.
-  const b = srcW > BBOX_BORDER * 2 + 2 && srcH > BBOX_BORDER * 2 + 2 ? BBOX_BORDER : 0;
-  for (let y = b; y < srcH - b; y++) {
-    let idx = y * srcW + b;
-    for (let x = b; x < srcW - b; x++, idx++) {
+  // Ignore the outer border of the cell (and a vertical fraction where row
+  // separators or the next highlighted row can bleed in).
+  const borderX = srcW > BBOX_BORDER * 2 + 2 ? BBOX_BORDER : 0;
+  let borderY = srcH > BBOX_BORDER * 2 + 2 ? Math.max(BBOX_BORDER, Math.round(srcH * borderYFraction)) : 0;
+  if (srcH <= borderY * 2 + 2) borderY = BBOX_BORDER;
+  if (srcH <= borderY * 2 + 2) borderY = 0;
+  for (let y = borderY; y < srcH - borderY; y++) {
+    let idx = y * srcW + borderX;
+    for (let x = borderX; x < srcW - borderX; x++, idx++) {
       if (ink[idx] > INK_THRESHOLD) {
         inkPixels++;
         if (x < minX) minX = x;
@@ -54,7 +112,15 @@ export function normalizeInkCanvas(
   }
   const out = new Float32Array(targetW * targetH);
   const textRatio = srcW * srcH > 0 ? inkPixels / (srcW * srcH) : 0;
-  if (maxX < minX || maxY < minY) return { data: out, bbox: null, textRatio };
+  if (maxX < minX || maxY < minY) return empty(textRatio);
+  const boxW = maxX - minX + 1;
+  const boxH = maxY - minY + 1;
+  if (
+    boxW < Math.max(3, Math.round(srcW * MIN_BBOX_WIDTH_FRACTION)) ||
+    boxH < Math.max(4, Math.round(srcH * MIN_BBOX_HEIGHT_FRACTION))
+  ) {
+    return empty(textRatio);
+  }
 
   const x0 = Math.max(0, minX - 1);
   const x1 = Math.min(srcW, maxX + 2);
@@ -113,64 +179,129 @@ interface BadgeRegion {
 }
 
 /**
- * Locate the coloured badge rectangle inside the badge cell by comparing
- * pixels to the row background. Returns null if nothing badge-like is found.
+ * Locate the coloured badge rectangle inside the badge cell using the
+ * per-column background. The badge is the largest connected blob of
+ * background-contrasting pixels; thin separators / next-row slivers are
+ * separate small components and are ignored.
  */
-function findBadgeRegion(
-  image: RGBAImage,
-  box: Box,
-  rowBg: InkRgb,
-): BadgeRegion | null {
+function findBadgeRegion(image: RGBAImage, box: Box): BadgeRegion | null {
   const { width, data } = image;
   const cw = box.x1 - box.x0;
   const ch = box.y1 - box.y0;
-  const distThreshold = 45;
-  const dist2 = distThreshold * distThreshold;
-  const colCounts = new Uint16Array(cw);
-  const rowCounts = new Uint16Array(ch);
+  const n = cw * ch;
+  const dist2Threshold = 45 * 45;
 
+  // Badge cells are mostly filled by the badge itself, so a per-column median
+  // over the cell would return the badge colour. Estimate the row background
+  // instead from thin strips just outside the badge cell (left and right) and
+  // interpolate horizontally across it.
+  const stripHalf = Math.max(3, Math.round(cw * 0.06));
+  const strip = (xa: number, xb: number): Uint8Array | null => {
+    const x0 = Math.max(0, xa);
+    const x1 = Math.min(width, xb);
+    const count = x1 - x0;
+    if (count < 1) return null;
+    const out = new Uint8Array(ch * 3);
+    const buf = new Array<number>(count);
+    const medianChannel = (y: number, channel: number): number => {
+      const rowStart = ((box.y0 + y) * width + x0) * 4 + channel;
+      for (let k = 0; k < count; k++) buf[k] = data[rowStart + k * 4];
+      buf.sort((a, b) => a - b);
+      return buf[count >> 1];
+    };
+    for (let y = 0; y < ch; y++) {
+      out[y * 3] = medianChannel(y, 0);
+      out[y * 3 + 1] = medianChannel(y, 1);
+      out[y * 3 + 2] = medianChannel(y, 2);
+    }
+    return out;
+  };
+  const leftRaw = strip(box.x0 - stripHalf - 1, box.x0 - 1);
+  const rightRaw = strip(box.x1 + 1, box.x1 + stripHalf + 1);
+  const leftBg = leftRaw ?? rightRaw;
+  const rightBg = rightRaw ?? leftRaw;
+  if (!leftBg || !rightBg) return null;
+
+  const mask = new Uint8Array(n);
   for (let y = 0; y < ch; y++) {
+    const lr = leftBg[y * 3];
+    const lg = leftBg[y * 3 + 1];
+    const lb = leftBg[y * 3 + 2];
+    const rr = rightBg[y * 3];
+    const rg = rightBg[y * 3 + 1];
+    const rb = rightBg[y * 3 + 2];
     let idx = ((box.y0 + y) * width + box.x0) * 4;
     for (let x = 0; x < cw; x++, idx += 4) {
-      const dr = data[idx] - rowBg[0];
-      const dg = data[idx + 1] - rowBg[1];
-      const db = data[idx + 2] - rowBg[2];
-      if (dr * dr + dg * dg + db * db > dist2) {
-        colCounts[x]++;
-        rowCounts[y]++;
+      const t = (x + 0.5) / cw;
+      const br = lr + (rr - lr) * t;
+      const bg = lg + (rg - lg) * t;
+      const bb = lb + (rb - lb) * t;
+      const dr = data[idx] - br;
+      const dg = data[idx + 1] - bg;
+      const db = data[idx + 2] - bb;
+      if (dr * dr + dg * dg + db * db > dist2Threshold) mask[y * cw + x] = 1;
+    }
+  }
+
+  const visited = new Uint8Array(n);
+  const stack = new Int32Array(n);
+  let best: { x0: number; y0: number; x1: number; y1: number; area: number } | null = null;
+
+  for (let start = 0; start < n; start++) {
+    if (!mask[start] || visited[start]) continue;
+    let sp = 0;
+    stack[sp++] = start;
+    visited[start] = 1;
+    let area = 0;
+    let minX = cw;
+    let maxX = -1;
+    let minY = ch;
+    let maxY = -1;
+    while (sp > 0) {
+      const cur = stack[--sp];
+      const cx = cur % cw;
+      const cy = (cur / cw) | 0;
+      area++;
+      if (cx < minX) minX = cx;
+      if (cx > maxX) maxX = cx;
+      if (cy < minY) minY = cy;
+      if (cy > maxY) maxY = cy;
+      if (cx > 0) {
+        const q = cur - 1;
+        if (mask[q] && !visited[q]) {
+          visited[q] = 1;
+          stack[sp++] = q;
+        }
+      }
+      if (cx < cw - 1) {
+        const q = cur + 1;
+        if (mask[q] && !visited[q]) {
+          visited[q] = 1;
+          stack[sp++] = q;
+        }
+      }
+      if (cy > 0) {
+        const q = cur - cw;
+        if (mask[q] && !visited[q]) {
+          visited[q] = 1;
+          stack[sp++] = q;
+        }
+      }
+      if (cy < ch - 1) {
+        const q = cur + cw;
+        if (mask[q] && !visited[q]) {
+          visited[q] = 1;
+          stack[sp++] = q;
+        }
       }
     }
-  }
-
-  // Projection-based bounds: tolerate rounded corners and a few stray pixels
-  // (separator sliver, noise) that would otherwise inflate the bbox.
-  let maxRow = 0;
-  let maxCol = 0;
-  for (let y = 0; y < ch; y++) if (rowCounts[y] > maxRow) maxRow = rowCounts[y];
-  for (let x = 0; x < cw; x++) if (colCounts[x] > maxCol) maxCol = colCounts[x];
-  if (maxRow === 0 || maxCol === 0) return null;
-
-  const rowEdge = Math.max(2, maxRow * 0.35);
-  const colEdge = Math.max(2, maxCol * 0.35);
-  let minY = ch;
-  let maxY = -1;
-  let minX = cw;
-  let maxX = -1;
-  for (let y = 0; y < ch; y++) {
-    if (rowCounts[y] >= rowEdge) {
-      if (y < minY) minY = y;
-      if (y > maxY) maxY = y;
+    if (!best || area > best.area) {
+      best = { x0: minX, y0: minY, x1: maxX + 1, y1: maxY + 1, area };
     }
   }
-  for (let x = 0; x < cw; x++) {
-    if (colCounts[x] >= colEdge) {
-      if (x < minX) minX = x;
-      if (x > maxX) maxX = x;
-    }
-  }
-  if (maxX < minX || maxY < minY) return null;
-  const bw = maxX - minX + 1;
-  const bh = maxY - minY + 1;
+  if (!best) return null;
+  const bw = best.x1 - best.x0;
+  const bh = best.y1 - best.y0;
   // A badge must occupy a sensible chunk of the cell (not just noise).
   if (bw < Math.max(6, cw * 0.35) || bh < Math.max(6, ch * 0.28)) return null;
 
@@ -178,10 +309,10 @@ function findBadgeRegion(
   // 16% of the short side clears rounded corners at every screenshot scale
   // while leaving enough room for the badge digits.
   const inset = Math.max(2, Math.round(Math.min(bw, bh) * 0.16));
-  const x0 = minX + inset;
-  const x1 = maxX - inset + 1;
-  const y0 = minY + inset;
-  const y1 = maxY - inset + 1;
+  const x0 = best.x0 + inset;
+  const x1 = best.x1 - inset;
+  const y0 = best.y0 + inset;
+  const y1 = best.y1 - inset;
   if (x1 - x0 < 3 || y1 - y0 < 3) return null;
   return { x0, y0, x1, y1 };
 }
@@ -189,18 +320,16 @@ function findBadgeRegion(
 /**
  * Extract a normalized ink crop for a cell.
  *
- * - driver / pos / result / bestLap: background = row background (median),
- *   ink = colour distance from it. Handles red-highlighted rows, orange/red
- *   text, etc.
- * - number: first isolate the badge body relative to the row background,
- *   then take its median colour as the local background so white-on-orange
- *   and black-on-yellow both become white-on-black ink maps.
+ * Background is a per-column median over the cell's height, so gradients,
+ * the red player row and semi-transparent rows over a 3D scene are handled.
+ * For badge numbers, the badge body is isolated first, then its own median
+ * colour is the background (white-on-orange and black-on-yellow both become
+ * bright ink on black).
  */
 export function extractCellInk(
   image: RGBAImage,
   box: Box,
   kind: CellKind,
-  rowBg: InkRgb,
   targetWidth: number,
   targetHeight: number = INPUT_HEIGHT,
 ): InkCrop {
@@ -217,53 +346,58 @@ export function extractCellInk(
   });
   if (cw <= 0 || ch <= 0) return emptyCrop();
 
-  // `origin` + `w`/`h` describe the sub-region actually analysed: badge
-  // interior for numbers, inset tile for best laps, full cell otherwise.
+  const colBg = estimateColumnBackgrounds(image, box);
+
   let originX = box.x0;
   let originY = box.y0;
   let w = cw;
   let h = ch;
+  let bgSource: 'columns' | 'badgeBody' = 'columns';
+  let body: Uint8Array | null = null;
 
   if (kind === 'number') {
-    const region = findBadgeRegion(image, box, rowBg);
+    const region = findBadgeRegion(image, box);
     if (!region) return emptyCrop();
     originX = box.x0 + region.x0;
     originY = box.y0 + region.y0;
     w = region.x1 - region.x0;
     h = region.y1 - region.y0;
-  } else if (kind === 'bestLap') {
-    // The best-lap cell contains the column's dark tile plus a thin border of
-    // row background (which can be bright red on the player's row). Inset
-    // before estimating the tile background so that border never becomes ink.
-    const ix = Math.max(2, Math.round(cw * 0.06));
-    const iy = Math.max(2, Math.round(ch * 0.08));
-    if (cw - 2 * ix > 4 && ch - 2 * iy > 4) {
-      originX = box.x0 + ix;
-      originY = box.y0 + iy;
-      w = cw - 2 * ix;
-      h = ch - 2 * iy;
-    }
+    const bodyColor = regionMedianRgb(image, originX, originY, originX + w, originY + h);
+    body = Uint8Array.from(bodyColor);
+    bgSource = 'badgeBody';
   }
 
   const ink = new Float32Array(w * h);
-  const bg: InkRgb =
-    kind === 'number'
-      ? regionMedianRgb(image, originX, originY, originX + w, originY + h)
-      : kind === 'bestLap'
-        ? regionMedianRgb(image, originX, originY, originX + w, originY + h)
-        : rowBg;
-
   for (let y = 0; y < h; y++) {
-    let idx = ((originY + y) * width + originX) * 4;
+    const py = originY + y;
+    let idx = (py * width + originX) * 4;
     for (let x = 0; x < w; x++, idx += 4) {
-      const dr = data[idx] - bg[0];
-      const dg = data[idx + 1] - bg[1];
-      const db = data[idx + 2] - bg[2];
+      let br: number;
+      let bg: number;
+      let bb: number;
+      if (bgSource === 'badgeBody' && body) {
+        br = body[0];
+        bg = body[1];
+        bb = body[2];
+      } else {
+        const c = (originX - box.x0 + x) * 3;
+        br = colBg[c];
+        bg = colBg[c + 1];
+        bb = colBg[c + 2];
+      }
+      const dr = data[idx] - br;
+      const dg = data[idx + 1] - bg;
+      const db = data[idx + 2] - bb;
       ink[y * w + x] = inkValue(Math.sqrt(dr * dr + dg * dg + db * db));
     }
   }
 
-  const normalized = normalizeInkCanvas(ink, w, h, targetWidth, targetHeight);
+  // Badge digits live inside the already-inset body region: no vertical
+  // fraction margin (it would clip the digits), only the 2px border guard.
+  const normalized =
+    kind === 'number'
+      ? normalizeInkCanvas(ink, w, h, targetWidth, targetHeight, 0)
+      : normalizeInkCanvas(ink, w, h, targetWidth, targetHeight);
   if (!normalized.bbox) return emptyCrop();
   const tightBox: Box = {
     x0: originX + normalized.bbox.x0,

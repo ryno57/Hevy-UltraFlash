@@ -39,20 +39,31 @@ def normalize_ink(
     pad_y: int = PAD_Y,
 ) -> tuple[np.ndarray, bool]:
     """Tight-crop an ink map and fit it into a left-aligned [H, W] canvas."""
-    # Ignore the outer 2px border for bbox detection (mirrors TS BBOX_BORDER).
-    inner = ink
-    if ink.shape[0] > 6 and ink.shape[1] > 6:
-        inner = ink[2:-2, 2:-2]
+    # Ignore the outer 2px border + ~10% top/bottom for bbox detection
+    # (mirrors TS BBOX_BORDER / BBOX_BORDER_Y_FRACTION).
+    h, w = ink.shape
+    bx = 2 if w > 2 * 2 + 2 else 0
+    by = 2 if h > 2 * 2 + 2 else 0
+    if by:
+        by = max(2, int(round(h * 0.15)))
+        if h <= by * 2 + 2:
+            by = 2
+        if h <= by * 2 + 2:
+            by = 0
+    inner = ink[by : h - by if by else h, bx : w - bx if bx else w]
     mask = inner > INK_THRESHOLD
     if not mask.any():
         return np.zeros((height, width), dtype=np.float32), True
 
     ys, xs = np.where(mask)
-    off = 2 if inner is not ink else 0
-    y0 = max(0, int(ys.min()) + off - 1)
-    y1 = min(ink.shape[0], int(ys.max()) + off + 2)
-    x0 = max(0, int(xs.min()) + off - 1)
-    x1 = min(ink.shape[1], int(xs.max()) + off + 2)
+    box_w = int(xs.max() - xs.min() + 1)
+    box_h = int(ys.max() - ys.min() + 1)
+    if box_w < max(3, int(round(w * 0.03))) or box_h < max(4, int(round(h * 0.12))):
+        return np.zeros((height, width), dtype=np.float32), True
+    y0 = max(0, int(ys.min()) + by - 1)
+    y1 = min(h, int(ys.max()) + by + 2)
+    x0 = max(0, int(xs.min()) + bx - 1)
+    x1 = min(w, int(xs.max()) + bx + 2)
     crop = ink[y0:y1, x0:x1]
 
     content_h = height - 2 * pad_y

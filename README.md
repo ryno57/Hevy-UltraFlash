@@ -9,7 +9,7 @@ Dépose une capture **déjà recadrée** (colonne position → meilleur tour) : 
 - **Prudent par design** : un chiffre douteux n'est jamais inventé — il passe en `low_confidence` et apparaît dans la liste des points à vérifier.
 - **Hébergement statique** : prévu pour Vercel Hobby (aucune fonction serverless, aucun coût de calcul).
 
-> **Build 1.0.0** : toute la chaîne est fonctionnelle et testée. Les modèles livrés sont la version **UltraFlash v1**, entraînée pour l'instant sur des **tableaux synthétiques** imitant le HUD. La prochaine étape est la mesure + le fine-tune sur tes **vraies captures** (voir plus bas).
+> **Build 1.0.1** : toute la chaîne est fonctionnelle et testée, y compris sur **5 vraies captures MotoGP 24** (Japon + Thaïlande). Les modèles livrés sont **UltraFlash v1.0.0**, entraînés pour l'instant sur des **tableaux synthétiques** ; le test réel a servi à corriger l'extraction d'encre et la géométrie, pas encore à réentraîner les réseaux (voir « Test sur vraies captures »).
 
 ---
 
@@ -127,7 +127,25 @@ Pipeline complet, 20 tableaux synthétiques / 199 lignes :
 - **Lignes 100 % exactes** : 189 / 199 (95 %). Latence pipeline ~150 ms en moyenne en Node sur ce PC (hors chargement des modèles) ; ~170 ms dans le navigateur pour l'exemple course, une fois le moteur prêt.
 - Les seules erreurs sur les champs numériques sont des **abstentions** (raw correct mais confiance sous le seuil, souvent sur la ligne joueur rouge) — aucune erreur silencieuse acceptée.
 - Robustesse testée en synthétique (JPEG q55, redimensionnement 85 %) : aucune erreur acceptée, un peu plus d'abstentions.
-- **Prochaine étape** : remesurer ces chiffres sur de vraies captures MotoGP, puis fine-tune + calibration des seuils.
+
+#### Test sur vraies captures (5 captures MotoGP 24, 60 lignes)
+
+Captures : Japon (quali + course) et Thaïlande (quali en 2 crops complémentaires + course), vérité locale dans `data/annotations/real/` (ignorée par git). Après les correctifs d'encre/géométrie du Build 1.0.1, **sans réentraînement** :
+
+| Champ | Exact | Abstention / revue | Erreur acceptée |
+|---|---|---|---|
+| Position | 100 % | 0 % | 0 |
+| Numéro de badge | 91,7 % | 8,3 % (5 badges, tous justes) | 0 |
+| Pilote | 85,0 % | 0 % | 9 |
+| Résultat / écart / statut | 100 % | 0 % | 0 |
+| Meilleur tour | 98,3 % | 1,7 % (1 chrono douteux signalé) | 0 |
+
+- **46 / 60 lignes 100 % exactes**. Latence pipeline ~200 ms en Node sur ce PC.
+- **Zéro erreur silencieuse** sur positions, chronos, écarts et numéros ; les 5 badges manqués et le chrono difficile sont bien remontés dans « points à vérifier ».
+- Les 9 écarts restants sont tous des **pseudos** : `Duży DYM` lu `DVM`/`DVYM` (4×), `ZORREEZY` lu `ZORREEZV` (1×), et le symbole `▲` lu `4` (4×). C'est le signe que le modèle de noms n'a pas encore vu la police réelle → fine-tune sur les crops réels + roster.
+- Les pages officielles Lote League divergent parfois de l'écran (Venn/INUX/Zorreezy au Japon) : la vérité d'entraînement suit la capture, pas la page.
+
+- **Prochaine étape** : élargir le golden set réel (plus de captures, autres circuits), fine-tuner les deux CRNN sur les crops réels (pilotes en priorité), recalibrer les seuils, puis Build 1.1.0.
 
 ---
 
@@ -169,4 +187,4 @@ Limites Vercel Hobby : usage **personnel non commercial**, 100 Go de transfert/m
 - **Synchronisation TS ↔ Python** : constantes d'encre, normalisation et géométrie de référence sont dupliquées volontairement (inférence vs entraînement) et documentées dans `AGENTS.md` ; toute modif doit être faite des deux côtés + tests/retrain.
 - **Polices** : aucune police distribuée. L'entraînement utilise `training/fonts/` (polices libres) puis quelques polices système proches.
 - **Confidentialité** : aucune télémétrie, aucun appel réseau hors chargement des fichiers statiques du site.
-- **Tests** : `parse.test.ts`, `layout.test.ts` (géométrie + encre sur 6 fixtures), `pipeline.test.ts` (orchestration, abstention, layout inconnu), `ctc.test.ts` — 37 tests.
+- **Tests** : `parse.test.ts`, `layout.test.ts` (géométrie + encre sur 6 fixtures), `pipeline.test.ts` (orchestration, abstention, layout inconnu), `validate.test.ts` (pole vide en qualifs, non-cascade des positions, `fastestVisible`, éval), `ctc.test.ts` — **41 tests**.

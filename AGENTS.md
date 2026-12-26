@@ -6,15 +6,17 @@
 
 - **Hevy** = l'IA / le produit / l'application web.
 - **UltraFlash** = la famille de modèles actuelle (rapide, légère : 2 CRNN, ~1,8 Mo).
-- Version courante : **Build 1.0.0** (`package.json`, `apps/web/src/lib/brand.ts`, `apps/web/public/models/manifest.json`, `CHANGELOG.md` — à garder synchronisés).
+- Version courante : **Build 1.0.1** (`package.json`, `apps/web/src/lib/brand.ts`, `CHANGELOG.md`). Modèle livré : **UltraFlash 1.0.0** (`manifest.json.modelVersion`), poids inchangés depuis le Build 1.0.0.
 - Interface en **français**, code/identifiants/commentaires en **anglais** (les docs sont en français).
 
 ## État actuel (à tenir à jour)
 
 - Pipeline complet fonctionnel : upload/collage → layout → encre → OCR (ONNX Web Worker) → parsing/validation → revue → JSON/CSV.
-- Modèles `UltraFlash v1` entraînés **uniquement sur du synthétique** (voir `training/README.md`). **Aucune vraie capture MotoGP n'a encore été vue.** Le prochain gros lot est l'ingestion des vraies données (`data/captures.txt`), le golden set réel, la calibration et le fine-tune.
-- Les exemples et le guide de cadrage du site sont des images **synthétiques** temporaires (`apps/web/public/samples/`).
+- Modèles `UltraFlash v1.0.0` entraînés **uniquement sur du synthétique** (voir `training/README.md`).
+- **Test réel Build 1.0.1** : 5 captures MotoGP 24 (Japon + Thaïlande, quali/course, 60 lignes, vérité dans `data/annotations/real/` — ignorée par git). Après corrections d'encre/géométrie : positions 100 %, résultat 100 %, meilleur tour 98,3 % (+1 signalé), numéros 91,7 % (+5 signalés, tous justes), pilotes 85 % (9 écarts : `Y`↔`V`, `▲`→`4`). **0 erreur silencieuse** sur positions/chronos/numéros.
+- Les exemples et le guide de cadrage du site sont des images **synthétiques** temporaires (`apps/web/public/samples/`) ; les captures réelles sont dans `data/crops/motogp24/` (ignorées par git).
 - Les données réelles sont ignorées par git (voir `.gitignore`) : ne jamais committer d'images de captures ni de résultats personnels.
+- Prochain gros lot : plus de captures réelles + golden set élargi, puis fine-tune des modèles (pilotes en priorité) et calibration des seuils ; le roster optionnel (`options.roster`) peut corriger les confusions `Y`/`V` quand les noms sont connus.
 
 ## Carte des fichiers (où chercher quoi)
 
@@ -62,14 +64,14 @@ data/                     Zone de dépôt des vraies captures (images ignorées 
 ## Contrats de synchronisation (à ne jamais désynchroniser)
 
 1. **Encre / normalisation** — `packages/core/src/ink.ts` ↔ `training/ink.py` :
-   - `INK_FLOOR = 0.08`, `INK_RANGE = 0.92`, `INK_THRESHOLD = 0.2`, `BBOX_BORDER = 2`
+   - `INK_FLOOR = 0.08`, `INK_RANGE = 0.92`, `INK_THRESHOLD = 0.2`, `BBOX_BORDER = 2`, `BBOX_BORDER_Y_FRACTION = 0.15`, `MIN_BBOX_WIDTH_FRACTION = 0.03`, `MIN_BBOX_HEIGHT_FRACTION = 0.12`
    - `INPUT_HEIGHT = 32`, largeurs `numeric = 192`, `names = 320`, `PAD_X = 4`, `PAD_Y = 2`
    - Toute modif d'un côté exige la même côté Python, la régénération des fixtures (`fixtures/README.md`), et le **ré-entraînement** des modèles (sinon la distribution d'entrée change).
 2. **Géométrie de référence** — `packages/core/src/profile.ts` ↔ `training/synthetic_tables.py` : unités « pixels de référence » à l'échelle 1 (table 1024 px, pas de ligne 64, largeur de badge 66, centre badge 116, offsets de colonnes). L'échelle horizontale d'inférence = `rowPitch / referenceRowPitch`.
 3. **Charsets** — source unique : `training/charsets.py`. `train.py` les écrit dans `manifest.json` ; l'inférence les lit **depuis le manifeste** (index 0 = blank CTC, i+1 = `chars[i]`). Ne jamais coder un charset en dur côté TS.
 4. **Fichiers modèles** — `ultraflash-numeric.onnx`, `ultraflash-names.onnx` ; chemins référencés par `manifest.json` et `training/train.py` (`MODEL_FILES`). Un modèle ré-entraîné doit garder la même largeur/hauteur ou le manifeste doit être mis à jour (le core vérifie la taille des crops).
 5. **Schéma JSON** — `schema: 1` dans `packages/core/src/types.ts`. Un changement incompatible = Build majeure (`2.0.0`) + README + tests + `tools/eval.ts`.
-6. **Identité / version** — `package.json`, `apps/web/src/lib/brand.ts` (`APP_VERSION`), `manifest.json` (`modelVersion`), `CHANGELOG.md`. `train.py` lit la version depuis `package.json`.
+6. **Identité / version** — `package.json`, `apps/web/src/lib/brand.ts` (`APP_VERSION`), `CHANGELOG.md` portent le **Build** applicatif ; `manifest.json.modelVersion` porte la version des **poids** du modèle (mise à jour par `train.py`, qui lit la version du `package.json` au moment de l'export). Un Build qui ne réentraîne pas les modèles ne change pas `modelVersion`.
 
 ## Règles métier / invariants
 
@@ -87,7 +89,7 @@ data/                     Zone de dépôt des vraies captures (images ignorées 
 
 ```bash
 npm run dev / build / preview
-npm test                  # 37 tests (Vitest)
+npm test                  # 41 tests (Vitest)
 npm run typecheck
 npm run eval              # fixtures/synthetic par défaut ; --dataset <dossier> ; --verbose ; --show-errors N
 npm run run-image -- <image> --session race --debug
@@ -122,9 +124,13 @@ Windows : si `npm` est bloqué par PowerShell, utiliser `npm.cmd`. Le runtime OR
 
 ## Pièges connus (vécus)
 
+- **Vraies captures** : les lignes sont semi-transparentes sur un décor 3D et la ligne joueur est un dégradé rouge → **jamais** une couleur de fond unique par ligne. L'encre se calcule avec une **médiane par colonne** sur la hauteur de la ligne (`estimateColumnBackgrounds`). Les séparateurs/la ligne suivante débordent en haut/bas de cellule : le bbox ignore 15 % en haut/bas + les composantes trop petites. Frontière `result`/`bestLap` à 626 unités de référence (sinon le dernier chiffre du résultat déborde dans le crop du meilleur tour).
+- **Badges réels** : la cellule badge est majoritairement remplie par le badge, donc un fond par colonne dans la cellule donnerait la couleur du badge. Le fond est estimé par deux bandes étroites **à gauche et à droite hors cellule**, interpolées ; le badge est la **plus grande composante connexe** (les filets/la ligne suivante sont des composantes séparées), puis inset 16 % avant de prendre la couleur du corps comme fond du texte. Ne pas revenir à un simple seuil sur le fond de ligne (échec sur ligne joueur rouge).
+- **Qualifs** : la ligne pole n'a pas de valeur dans la colonne résultat (case vide). Autorisé seulement si `session === 'quali' && pos === 1` (validator + `evaluateScoreboard`) ; sinon une case vide reste suspecte.
 - Le seuil de détection du badge (distance 45) échoue si un badge rouge est dessiné sur la ligne joueur rouge : **le générateur évite ce cas** ; ne pas le réintroduire.
-- Sur la ligne joueur surlignée, la tuile du meilleur tour reste noire : l'encre du `bestLap` se prend sur une sous-région insérée (6 % x / 8 % y) et son fond local, pas sur le fond de ligne ; le badge s'isole via projections (lignes/colonnes ≥ 35 % du max) + inset 16 % (coins arrondis).
-- Les bordures de cellules contiennent parfois un filet de séparateur : `BBOX_BORDER = 2` les ignore pour le bbox.
+- L'ancienne astuce « inset 6 % x / 8 % y du bestLap » et l'ancienne isolation de badge « projections ≥ 35 % » ne sont plus utilisées : la médiane par colonne + la plus grande composante connexe les remplacent (les garder en tête seulement comme historique).
+- Les bordures de cellules contiennent parfois un filet de séparateur : `BBOX_BORDER = 2` (et la marge verticale de 15 %) les ignorent pour le bbox.
+- Ne pas déduire les numéros de badge des pages de résultats officielles : sur les captures Japon, la page Lote League affiche 30/78/89 pour Venn/INUX/Zorreezy alors que l'écran montre 1/21/86. La vérité d'entraînement suit **l'image**.
 - Les erreurs de layout ne doivent pas lever : renvoyer `review.fields` avec `row: -1, reason: 'layout_not_found'`.
 - Le charset contient des accents et `♥`/`▲` : écrire le manifeste en UTF-8, ne pas le relire avec un encodage Windows ANSI (utiliser Node/Python `utf-8`).
 - Les modèles sont lus avec `?v=<updatedAt>` pour éviter un cache périmé après réentraînement ; le manifeste est fetché en `no-cache`.

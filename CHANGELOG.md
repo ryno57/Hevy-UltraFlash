@@ -2,6 +2,22 @@
 
 Toutes les évolutions notables sont listées ici. Format des commits : `Build X.Y.Z — résumé`.
 
+## Build 1.0.1 — 2026-12-26
+
+### Compatibilité vraies captures MotoGP 24
+
+Premier test sur **5 captures réelles** (Japon + Thaïlande, qualifications et course, 60 lignes annotées dans `data/annotations/real/`, non versionnées). Les modèles UltraFlash v1.0.0 n'ont **pas** été réentraînés.
+
+- **Encre adaptée aux captures réelles** (`packages/core/src/ink.ts` + miroir `training/ink.py`) :
+  - fond estimé **par colonne** (médiane verticale) au lieu d'une couleur unique par ligne : gère les lignes semi-transparentes sur décor 3D, les dégradés et la ligne joueur rouge ;
+  - bbox : marge verticale de 15 % + rejet des composantes trop petites (filets de séparateur, débordement de la ligne suivante) ; `BBOX_BORDER_Y_FRACTION = 0.15`, `MIN_BBOX_*` ajoutés aux contrats ;
+  - badges : isolement par **plus grande composante connexe** avec fond estimé par bandes gauche/droite hors cellule (l'ancien seuil sur fond de ligne échouait sur les lignes surlignées) ;
+- **Géométrie** (`profile.ts`) : la colonne résultat est centrée et le crop meilleur tour commence plus à gauche ; frontière résultat/meilleur tour déplacée à 626 unités de référence (fini le débordement du dernier chiffre du résultat dans le crop du meilleur tour).
+- **Qualifs** : une case résultat vide sur la ligne pole (P1) n'est plus signalée comme manquante (`session = quali`) et compte comme correcte à l'évaluation.
+- **Manifeste réel** : `data/captures.txt` formaté (5 captures, URLs Lote League) ; `npm run check-data` OK. Les pages officielles ont quelques numéros/badges divergents des captures (Venn/INUX/Zorreezy au Japon) : la vérité d'entraînement suit l'écran.
+- **Tests** : 41 tests (`validate.test.ts` ajouté : pole vide, non-cascade des positions, `fastestVisible` et abstentions).
+- **Résultat sur les 60 lignes réelles** : positions 100 %, résultat/écart 100 %, meilleur tour 98,3 % (+1 doute signalé), numéros 91,7 % (+5 badges à confiance faible signalés, tous justes), pilotes 85 % (9 écarts : `Y` lu `V` et triangle `▲` lu `4`). Aucune erreur silencieuse sur les chronos/positions/numéros.
+
 ## Build 1.0.0 — 2026-12-26
 
 ### Socle Hevy + UltraFlash

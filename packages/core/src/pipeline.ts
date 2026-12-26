@@ -22,7 +22,6 @@ import type {
   Session,
 } from './types';
 import { CELL_KINDS } from './types';
-import { regionMedianRgb } from './image';
 import { validateScoreboard } from './validate';
 
 export const DEFAULT_THRESHOLDS: DetectionThresholds = {
@@ -72,18 +71,15 @@ export async function recognizeScoreboard(
     };
   }
 
-  // 1) Per-cell ink extraction.
+  // 1) Per-cell ink extraction (local per-column backgrounds).
   const prepared: PreparedCell[] = [];
-  const stepX = Math.max(1, Math.floor(image.width / 256));
   for (const row of layout.rows) {
-    const rowBg = regionMedianRgb(image, 0, row.top, image.width, row.bottom, stepX, 1);
     for (const kind of CELL_KINDS) {
       const task = kind === 'driver' ? 'names' : 'numeric';
       const crop: InkCrop = extractCellInk(
         image,
         row.cells[kind],
         kind,
-        rowBg,
         INPUT_WIDTHS[task],
       );
       prepared.push({ row: row.index, kind, task, crop, box: row.cells[kind] });

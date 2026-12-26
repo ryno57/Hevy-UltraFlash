@@ -14,8 +14,11 @@ export const DEFAULT_PROFILE: LayoutProfile = {
   columns: {
     pos: [-100, -54],
     driver: [52, 438],
-    result: [442, 652],
-    bestLap: [654, 846],
+    // Real captures centre the result column and start the best-lap tile
+    // earlier than the first synthetic layout; split at 626 so the right side
+    // of a result never bleeds into the best-lap crop and vice versa.
+    result: [442, 626],
+    bestLap: [626, 846],
   },
   numberPadding: 4,
   rowBackgroundInset: 1,

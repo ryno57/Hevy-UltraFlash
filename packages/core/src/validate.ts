@@ -50,7 +50,10 @@ export function validateScoreboard(rows: ScoreboardRow[], session: Session): Sco
       pushIssue(issues, i, 'driver', statusReason('driver', row.driver.status));
     }
     if (row.result.status !== 'ok') {
-      pushIssue(issues, i, 'result', statusReason('result', row.result.status));
+      // In qualifying the pole row legitimately has no gap/time in this column.
+      const poleBlank =
+        session === 'quali' && row.pos.status === 'ok' && row.pos.value === 1 && row.result.kind === 'empty';
+      if (!poleBlank) pushIssue(issues, i, 'result', statusReason('result', row.result.status));
     } else if (row.result.kind === 'unknown') {
       pushIssue(issues, i, 'result', 'result_unparsed');
     }

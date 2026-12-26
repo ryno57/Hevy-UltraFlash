@@ -1,9 +1,13 @@
 # Manifeste des captures réelles.
 # Format : fichier | jeu | session | url_resultats | notes
-# Voir data/README.md pour la spec de cadrage et des exemples.
-# Contrôle rapide : npm run check-data
+# Vérification : npm run check-data
+# Vérité terrain locale (ignorée par git) : data/annotations/real/
 #
-# Exemple (à décommenter / remplacer) :
-# crops/motogp24/race_001.png  | motogp24 | race  | https://exemple.fr/resultats/123 | ligne 1 incluse
-# crops/motogp24/quali_001.jpg | motogp24 | quali | https://exemple.fr/resultats/124 |
-# crops/motogp20/quali_001.png | motogp20 | quali | https://exemple.fr/resultats/118 |
+# Japon — MotoGP 24
+crops/motogp24/JapaneGP_quali.png | motogp24 | quali | https://lote-league.vercel.app/motosex-league/season-4/split-1-season-4/gp/japan | lignes 1-12 ; badges à l'écran : Venn=1, INUX=21, Zorreezy=86
+crops/motogp24/JapaneGP_race.png  | motogp24 | race  | https://lote-league.vercel.app/motosex-league/season-4/split-1-season-4/gp/japan | lignes 1-12 ; badges à l'écran : Venn=1, INUX=21
+#
+# Thaïlande — MotoGP 24 (quali = deux captures complémentaires, lignes 1-12 et 4-15)
+crops/motogp24/thaiGP_quali1.png | motogp24 | quali | https://lote-league.vercel.app/motosex-league/season-4/split-1-season-4/gp/thailand | lignes 1-12
+crops/motogp24/thaiGP_quali2.png | motogp24 | quali | https://lote-league.vercel.app/motosex-league/season-4/split-1-season-4/gp/thailand | lignes 4-15 (recoupe quali1)
+crops/motogp24/thaiGP_race.png   | motogp24 | race  | https://lote-league.vercel.app/motosex-league/season-4/split-1-season-4/gp/thailand | lignes 1-12

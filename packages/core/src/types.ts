@@ -206,7 +206,7 @@ export interface GroundTruthRow {
   pos: number | string;
   number: string;
   driver: string;
-  result: { raw: string; kind: 'time' | 'gap' | 'status' | 'lap_gap' };
+  result: { raw: string; kind: 'time' | 'gap' | 'status' | 'lap_gap' | 'empty' };
   bestLap: { raw: string; status: 'ok' | 'no_lap'; fastest?: boolean };
 }
 

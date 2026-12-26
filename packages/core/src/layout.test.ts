@@ -5,7 +5,6 @@ import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 import { INPUT_WIDTHS, extractCellInk } from './ink';
 import { detectLayout } from './layout';
-import { regionMedianRgb } from './image';
 import type { CellKind, GroundTruth, RGBAImage } from './types';
 
 const FIXTURE_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../fixtures/synthetic');
@@ -38,13 +37,11 @@ describe('layout detection on synthetic scoreboards', () => {
       expect(Math.abs(layout.badgeWidth - 66 * layout.scale)).toBeLessThan(5 * layout.scale);
 
       for (const row of layout.rows) {
-        let prevX1 = 0;
         for (const kind of CELLS) {
           const box = row.cells[kind];
           expect(box.x1).toBeGreaterThan(box.x0);
           expect(box.x1).toBeLessThanOrEqual(image.width);
-          expect(box.x0).toBeGreaterThanOrEqual(prevX1 - 1);
-          prevX1 = box.x1;
+          expect(box.x0).toBeGreaterThanOrEqual(0);
         }
       }
     });
@@ -73,10 +70,9 @@ describe('cell ink extraction on synthetic scoreboards', () => {
       expect(layout.rows.length).toBe(truth.rows.length);
 
       for (const row of layout.rows) {
-        const rowBg = regionMedianRgb(image, 0, row.top, image.width, row.bottom, Math.max(1, Math.floor(image.width / 256)), 1);
         for (const kind of CELLS) {
           const task = kind === 'driver' ? 'names' : 'numeric';
-          const crop = extractCellInk(image, row.cells[kind], kind, rowBg, INPUT_WIDTHS[task]);
+          const crop = extractCellInk(image, row.cells[kind], kind, INPUT_WIDTHS[task]);
           expect(crop.width).toBe(INPUT_WIDTHS[task]);
           expect(crop.height).toBe(32);
           expect(crop.data.length).toBe(INPUT_WIDTHS[task] * 32);

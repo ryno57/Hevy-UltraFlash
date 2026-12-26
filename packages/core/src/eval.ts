@@ -55,7 +55,10 @@ function compareRow(pred: ScoreboardRow, truth: GroundTruthRow): Record<EvalFiel
         : 'wrong';
 
   let result: 'correct' | 'wrong' | 'abstained';
-  if (pred.result.status !== 'ok') {
+  if (expResult.kind === 'empty') {
+    // A blank result cell is the truth (e.g. pole row in qualifying).
+    result = pred.result.kind === 'empty' ? 'correct' : pred.result.status === 'ok' ? 'wrong' : 'abstained';
+  } else if (pred.result.status !== 'ok') {
     result = 'abstained';
   } else if (pred.result.kind !== expResult.kind) {
     result = 'wrong';
