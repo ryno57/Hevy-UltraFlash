@@ -103,7 +103,10 @@ export interface ScoreboardResult {
 }
 
 export interface DetectionThresholds {
-  numericConfidence: number;
+  posConfidence: number;
+  numberConfidence: number;
+  resultConfidence: number;
+  bestLapConfidence: number;
   nameConfidence: number;
 }
 

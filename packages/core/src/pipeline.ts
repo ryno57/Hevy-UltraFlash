@@ -24,8 +24,20 @@ import type {
 import { CELL_KINDS } from './types';
 import { validateScoreboard } from './validate';
 
+/**
+ * Per-field confidence thresholds, calibrated on the small real golden set
+ * (5 MotoGP 24 captures) + 6 synthetic fixtures:
+ *  - badges are short digits, often on highlighted/player rows: correct reads
+ *    scored 0.628–0.777 → 0.60 keeps a margin while accepting them;
+ *  - single-digit positions scored 0.670–0.740 when correct → 0.65;
+ *  - times/gaps/best laps stayed ≥ 0.90 when correct → conservative 0.80.
+ * Every threshold must stay above 0.5: grammar-repaired decodings cap at 0.5.
+ */
 export const DEFAULT_THRESHOLDS: DetectionThresholds = {
-  numericConfidence: 0.8,
+  posConfidence: 0.65,
+  numberConfidence: 0.6,
+  resultConfidence: 0.8,
+  bestLapConfidence: 0.8,
   nameConfidence: 0.75,
 };
 
@@ -120,11 +132,11 @@ export async function recognizeScoreboard(
 
     return {
       index,
-      pos: parsePosition(posRec.text, posRec.confidence, thresholds.numericConfidence),
-      number: parseNumber(numberRec.text, numberRec.confidence, thresholds.numericConfidence),
+      pos: parsePosition(posRec.text, posRec.confidence, thresholds.posConfidence),
+      number: parseNumber(numberRec.text, numberRec.confidence, thresholds.numberConfidence),
       driver: parseDriver(driverRec.text, driverRec.confidence, thresholds.nameConfidence, options.roster),
-      result: parseResult(resultRec.text, resultRec.confidence, thresholds.numericConfidence),
-      bestLap: parseBestLap(bestLapRec.text, bestLapRec.confidence, thresholds.numericConfidence),
+      result: parseResult(resultRec.text, resultRec.confidence, thresholds.resultConfidence),
+      bestLap: parseBestLap(bestLapRec.text, bestLapRec.confidence, thresholds.bestLapConfidence),
     };
   });
 

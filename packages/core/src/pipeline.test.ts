@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 import { evaluateScoreboard } from './eval';
-import { recognizeScoreboard } from './pipeline';
+import { DEFAULT_THRESHOLDS, recognizeScoreboard } from './pipeline';
 import type { GroundTruth, Recognition, RGBAImage } from './types';
 
 const FIXTURE_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../fixtures/synthetic');
@@ -99,6 +99,44 @@ describe('recognizeScoreboard orchestration (fake recognizer)', () => {
       field: 'bestLap',
       reason: 'low_confidence',
     });
+  });
+
+  it('applies the calibrated per-field thresholds', async () => {
+    const image = await loadImage();
+    const numericQueue: Recognition[] = [];
+    TRUTH.rows.forEach((row, i) => {
+      numericQueue.push(
+        rec(String(row.pos), i === 0 ? 0.66 : 0.99),
+        rec(String(row.number), i === 0 ? 0.61 : 0.99),
+        rec(row.result.raw, i === 0 ? 0.79 : 0.99),
+        rec(row.bestLap.raw, 0.99),
+      );
+    });
+    const nameQueue = TRUTH.rows.map((row) => rec(row.driver));
+    const result = await recognizeScoreboard(
+      image,
+      async (task, crops) => {
+        const queue = task === 'numeric' ? numericQueue : nameQueue;
+        return crops.map(() => queue.shift() ?? rec(''));
+      },
+      { session: 'race' },
+    );
+
+    expect(result.scoreboard.rows[0].pos.status).toBe('ok');
+    expect(result.scoreboard.rows[0].number.status).toBe('ok');
+    // 0.79 is below the 0.80 result threshold: still flagged.
+    expect(result.scoreboard.rows[0].result.status).toBe('low_confidence');
+    expect(result.scoreboard.rows[0].result.ms).toBeNull();
+    expect(result.scoreboard.review.fields).toEqual([
+      { row: 0, field: 'result', reason: 'low_confidence' },
+    ]);
+  });
+
+  it('keeps every threshold above the 0.5 grammar-repair ceiling', () => {
+    for (const value of Object.values(DEFAULT_THRESHOLDS)) {
+      expect(value).toBeGreaterThan(0.5);
+      expect(value).toBeLessThanOrEqual(1);
+    }
   });
 
   it('handles unrecognised layouts without throwing', async () => {

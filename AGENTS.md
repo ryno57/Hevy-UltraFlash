@@ -6,20 +6,21 @@
 
 - **Hevy** = l'IA / le produit / l'application web.
 - **UltraFlash** = la famille de modèles actuelle (rapide, légère : 2 CRNN, ~1,8 Mo).
-- Version courante : **Build 1.1.1** (`package.json`, `apps/web/src/lib/brand.ts`, `CHANGELOG.md`). Modèle livré : **UltraFlash 1.0.0** (`manifest.json.modelVersion`), poids inchangés depuis le Build 1.0.0.
+- Version courante : **Build 1.1.2** (`package.json`, `apps/web/src/lib/brand.ts`, `CHANGELOG.md`). Modèle livré : **UltraFlash 1.0.0** (`manifest.json.modelVersion`), poids inchangés depuis le Build 1.0.0.
 - Interface en **français**, code/identifiants/commentaires en **anglais** (les docs sont en français).
 
 ## État actuel (à tenir à jour)
 
 - Pipeline complet fonctionnel : upload/collage → layout → encre → OCR (ONNX Web Worker) → parsing/validation → revue → JSON/CSV.
 - Modèles `UltraFlash v1.0.0` entraînés **uniquement sur du synthétique** (voir `training/README.md`).
-- **Test réel Build 1.0.1/1.0.2/1.1.0** : 5 captures MotoGP 24 (Japon + Thaïlande, quali/course, 60 lignes, vérité dans `data/annotations/real/` — ignorée par git). Champs critiques : positions 100 %, résultat 100 %, meilleur tour 98,3 % (+1 signalé), numéros 91,7 % (+5 signalés, tous justes) → **54/60 (90 %) lignes cœur exactes**, **0 erreur silencieuse** sur positions/chronos/numéros. Pilote optionnel : 85 % exact (9 écarts `Y`↔`V`, `▲`→`4`), non bloquants, sans impact pour le site qui résout par le numéro.
+- **Test réel Build 1.0.1→1.1.2** : 5 captures MotoGP 24 (Japon + Thaïlande, quali/course, 60 lignes, vérité dans `data/annotations/real/` — ignorée par git). Après calibration des seuils (Build 1.1.2) : positions 100 %, résultat 100 %, meilleur tour 98,3 % (+1 signalé), numéros 100 % → **59/60 (98,3 %) lignes cœur exactes**, **0 erreur silencieuse** sur positions/chronos/numéros. Pilote optionnel : 85 % exact (9 écarts `Y`↔`V`, `▲`→`4`), non bloquants, sans impact pour le site qui résout par le numéro.
+- **Calibration (Build 1.1.2)** : seuils par champ — `posConfidence 0.65`, `numberConfidence 0.60`, `resultConfidence 0.80`, `bestLapConfidence 0.80`, `nameConfidence 0.75`. Calés sur les 5 captures réelles + 6 fixtures synthétiques (in-sample : à reconfirmer sur d'autres captures). Tous > 0,5 pour que les réparations grammaire (confiance ≤ 0,5) restent toujours signalées.
 - **Décodage contraint (Build 1.1.0)** : les colonnes numériques ont une grammaire de format (`grammar.ts`) ; seule une sortie gloutonne invalide est réparée par Viterbi contraint, et sa confiance conservatrice la maintient toujours `low_confidence` (ex. réel : `0:356` → `0:35.66`, toujours signalé).
 - **Cohérence (Build 1.1.1)** : valeurs invraisemblables, best lap contradictoire/aberrant, écart > temps total, écarts non monotones (attribution spike/drop) et positions non croissantes rétrogradés en `low_confidence` (valeur retirée, `raw` conservé) — aucun nouveau signalement sur les captures réelles.
 - **Flux produit** : l'IA **propose** (champs critiques + pilote indicatif), l'humain **retouche quelques secondes** avant sauvegarde dans le site. Le principal gain attendu est la saisie des chronos/écarts (sinon ~20 min à la main).
 - Les exemples et le guide de cadrage du site sont des images **synthétiques** temporaires (`apps/web/public/samples/`) ; les captures réelles sont dans `data/crops/motogp24/` (ignorées par git).
 - Les données réelles sont ignorées par git (voir `.gitignore`) : ne jamais committer d'images de captures ni de résultats personnels.
-- Blocs d'amélioration sans réentraînement (série Build 1.1.x) : 1.1.0 = décodage contraint par grammaire ; 1.1.1 = cohérence inter-champs/inter-lignes ; prochains blocs = calibration des seuils par champ, TTA adaptative sur crops douteux, garde-fou qualité d'entrée ; puis fine-tune du **modèle numérique en priorité** (chronos, gaps, badges) dès que le golden set réel est élargi. Le modèle de noms reste secondaire (optionnel).
+- Blocs d'amélioration sans réentraînement (série Build 1.1.x) : 1.1.0 = décodage contraint par grammaire ; 1.1.1 = cohérence inter-champs/inter-lignes ; 1.1.2 = calibration des seuils par champ ; prochains blocs = TTA adaptative sur crops douteux, garde-fou qualité d'entrée, réalisme synthétique (glyphes réels, écart ≈ bestLap − pole) ; puis fine-tune du **modèle numérique en priorité** (chronos, gaps, badges) dès que le golden set réel est élargi. Le modèle de noms reste secondaire (optionnel).
 
 ## Carte des fichiers (où chercher quoi)
 
@@ -81,12 +82,12 @@ data/                     Zone de dépôt des vraies captures (images ignorées 
 ## Règles métier / invariants
 
 - **Jamais de chiffre inventé** : si la confiance est sous le seuil ou le format invalide, `status` n'est pas `ok` et `ms`/`value` restent `null` ; l'UI le signale dans `review.fields`. Le site ne doit **jamais** utiliser une valeur dont `status !== 'ok'`. Ne pas contourner.
-- **Réparation grammaire** : le décodage contraint ne s'active que si la sortie gloutonne est invalide ; sa `confidence` (probabilité minimale des classes choisies sur toutes les frames) est ≤ 0,5 dès qu'il s'écarte de l'argmax, donc toujours sous les seuils par défaut → `low_confidence`, jamais `ok`. Le `raw` réparé aide la retouche, il n'est pas une valeur fiable.
+- **Réparation grammaire** : le décodage contraint ne s'active que si la sortie gloutonne est invalide ; sa `confidence` (probabilité minimale des classes choisies sur toutes les frames) est ≤ 0,5 dès qu'il s'écarte de l'argmax, donc toujours sous les seuils par défaut (minimum 0,60) → `low_confidence`, jamais `ok`. Le `raw` réparé aide la retouche, il n'est pas une valeur fiable. Ne jamais descendre un seuil ≤ 0,5.
 - **Pilote = optionnel / indicatif** : `driver` reste dans le JSON (valeur, `raw`, confiance, `status`, `match`) mais ses doutes **ne sont pas** dans `review.fields` et ne bloquent jamais l'export. Le site retrouve le nom officiel via le **numéro** dans sa base ; le texte du pilote sert de bonus / départage (ex. deux pilotes avec le badge `4` : Tondisex et Latola).
 - **Validité métier** : `review.fields` ne contient que les champs critiques (`pos`, `number`, `result`, `bestLap`). `review.needed === false` = tous les champs critiques sûrs et cohérents ; le pilote peut malgré tout être imparfait.
 - **Doublons de numéros** : le numéro affiché n'est pas unique (cf. `4` pour deux pilotes) et peut différer de la page officielle (cf. Japon Venn/INUX/Zorreezy) ; ne jamais assumer que `numéro → pilote` est bijectif ni identique aux résultats officiels.
 - `raw` est toujours conservé tel que lu (ou saisi).
-- Confiances par défaut : `numeric = 0.80`, `names = 0.75` (`DEFAULT_THRESHOLDS` dans `pipeline.ts`) ; à recalibrer sur le golden set réel.
+- Confiances par défaut (`DEFAULT_THRESHOLDS` dans `pipeline.ts`) : positions `0.65`, numéros `0.60`, résultat `0.80`, meilleur tour `0.80`, noms `0.75` ; calées sur le golden set réel actuel (5 captures) + fixtures, à reconfirmer avec plus de captures. Tous > 0,5 (plafond des réparations grammaire).
 - `bestLap.fastestVisible` = minimum des meilleurs tours valides **parmi les lignes visibles** (jamais prétendre au global sur un crop partiel).
 - Colonnes : `pos` (1..30), `number` (1–3 chiffres, chaîne), `driver` (texte), `result` (`time` | `gap` | `lap_gap` | `status`), `bestLap` (`ok` | `no_lap`). `NC`, `DNF`, `DNS`, `DSQ`, `RET`, `OUT`, `WD`, placeholders `--:--.---`.
 - Validation / cohérence : positions strictement croissantes (pas de cascade si une ligne intermédiaire est douteuse), écarts non décroissants (un pic isolé est rétrogradé sans entraîner ses voisins), time `< 20 s` invraisemblable, best lap hors `[20 s, 10 min]`, best lap > temps de course (hors qualifs), best lap à ±25 % de la médiane du crop (≥3 tours valides), écart > temps absolu du crop → **rétrogradation** `low_confidence` (valeur/`ms` à `null`, `raw` conservé, raison dans `review.fields`). Jamais de réécriture. `position_gap` reste un signalement sans rétrogradation. La relation `écart ≈ bestLap − pole` en qualifs (réelle en jeu) n'est pas encore exploitée : le générateur synthétique ne la modélise pas.
@@ -98,7 +99,7 @@ data/                     Zone de dépôt des vraies captures (images ignorées 
 
 ```bash
 npm run dev / build / preview
-npm test                  # 62 tests (Vitest)
+npm test                  # 64 tests (Vitest)
 npm run typecheck
 npm run eval              # fixtures/synthetic ; affiche aussi « Core rows exact » (pilote ignoré)
 npm run run-image -- <image> --session race --debug

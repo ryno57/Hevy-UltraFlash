@@ -17,8 +17,10 @@ export function PreviewEmpty() {
 }
 
 export function ResultsEmpty() {
-  const num = Math.round(DEFAULT_THRESHOLDS.numericConfidence * 100);
-  const name = Math.round(DEFAULT_THRESHOLDS.nameConfidence * 100);
+  const badges = Math.round(DEFAULT_THRESHOLDS.numberConfidence * 100);
+  const pos = Math.round(DEFAULT_THRESHOLDS.posConfidence * 100);
+  const times = Math.round(DEFAULT_THRESHOLDS.resultConfidence * 100);
+  const names = Math.round(DEFAULT_THRESHOLDS.nameConfidence * 100);
   return (
     <div className="results-empty">
       <div className="results-empty-glyph" aria-hidden>
@@ -30,7 +32,8 @@ export function ResultsEmpty() {
       </div>
       <p>Dépose une capture croppée à gauche pour lancer l’extraction.</p>
       <p className="muted small">
-        Moteur embarqué&nbsp;: {MODEL_NAME} (2 mini-réseaux, ~2 Mo) · seuils de confiance {num} % / {name} %
+        Moteur embarqué&nbsp;: {MODEL_NAME} (2 mini-réseaux, ~2 Mo) · seuils de confiance badges {badges} % ·
+        positions {pos} % · chronos {times} % · noms {names} %
       </p>
     </div>
   );

@@ -2,6 +2,22 @@
 
 Toutes les évolutions notables sont listées ici. Format des commits : `Build X.Y.Z — résumé`.
 
+## Build 1.1.2 — 2026-12-26
+
+### Bloc 3 — Calibration des seuils de confiance par champ
+
+- **Seuils par champ** (`DEFAULT_THRESHOLDS` dans `packages/core/src/pipeline.ts` ; `DetectionThresholds` porte désormais `posConfidence`, `numberConfidence`, `resultConfidence`, `bestLapConfidence`, `nameConfidence`) :
+  - positions **0,65** (les chiffres isolés corrects descendaient à 0,670) ;
+  - numéros de badge **0,60** (les 5 badges corrects signalés étaient à 0,628–0,777, souvent sur la ligne joueur rouge) ;
+  - résultat/écart **0,80** et meilleur tour **0,80** (les lectures correctes restaient ≥ 0,90 → conservateur) ;
+  - noms **0,75** (inchangé, optionnel).
+- **Garde-fou grammaire** : tous les seuils restent > 0,5, plafond de confiance d'une réparation grammaire (Build 1.1.0) → une valeur réparée n'est jamais auto-acceptée. Test dédié.
+- **Mesures** (calibration faite sur ces mêmes données — in-sample, à reconfirmer sur d'autres captures) :
+  - **Réel** : **59/60 (98,3 %)** lignes cœur exactes (vs 54/60) ; numéros 100 % corrects (les 5 badges précédemment signalés sont acceptés justes), position 100 %, résultat 100 %, meilleur tour 98,3 % (le seul chrono douteux reste signalé) ; **0 fausse acceptation**.
+  - **Synthétique (6 fixtures, 62 lignes)** : **62/62 (100 %)** lignes cœur exactes (vs 59/62) ; positions 100 % ; 61/62 tous champs (seul écart : pilote optionnel `__sa` → `__Sa`).
+- **UI** : l'écran vide affiche les seuils par champ (badges, positions, chronos, noms).
+- **Tests** : 64 tests (seuils par champ appliqués, plancher > 0,5).
+
 ## Build 1.1.1 — 2026-12-26
 
 ### Bloc 2 — Cohérence inter-champs / inter-lignes
