@@ -6,5 +6,6 @@ export * from './ink';
 export * from './parse';
 export * from './grammar';
 export * from './validate';
+export * from './tta';
 export * from './pipeline';
 export * from './eval';

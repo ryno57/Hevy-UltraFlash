@@ -2,6 +2,16 @@
 
 Toutes les évolutions notables sont listées ici. Format des commits : `Build X.Y.Z — résumé`.
 
+## Build 1.1.3 — 2026-12-26
+
+### Bloc 4 — TTA adaptative sur les cellules douteuses
+
+- **Nouveau module `packages/core/src/tta.ts`** : test-time augmentation adaptative pour les seules cellules numériques **borderline** (confiance entre `0,5 × seuil` et `seuil + 0,10` ; jamais le pilote, une cellule vide ou une lecture désespérée). Les cellules sûres restent en une passe → **aucun appel OCR supplémentaire** quand rien n'est borderline.
+- **Deux passes décalées ±2 px** (le jitter horizontal vu à l'entraînement) en **un seul batch** supplémentaire, puis vote : accord unanime → confiance = moyenne des passes (peut lever un doute) ; désaccord → confiance = moyenne × (voix/total)², toujours < 0,60 donc cellule signalée ; variantes vides ignorées ; jamais de valeur inventée.
+- **Exemple réel** : `JapaneGP_race.png` ligne 6, badge `86` à 0,628 → les deux passes décalées lisent `86` à ~1,00 → confiance **0,876**, acceptée (et juste).
+- **Mesures** : réel inchangé — **59/60 (98,3 %)** lignes cœur, 0 fausse acceptation ; synthétique inchangé — 62/62 ; latence quasi inchangée (une seule cellule déclenchée sur les 5 captures).
+- **Tests** : 73 tests (`tta.test.ts` : déclenchement, décalage, vote/accord/désaccord, lot unique ; + test pipeline de bout en bout).
+
 ## Build 1.1.2 — 2026-12-26
 
 ### Bloc 3 — Calibration des seuils de confiance par champ

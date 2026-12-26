@@ -22,6 +22,7 @@ import type {
   Session,
 } from './types';
 import { CELL_KINDS } from './types';
+import { applyAdaptiveTta } from './tta';
 import { validateScoreboard } from './validate';
 
 /**
@@ -113,6 +114,8 @@ export async function recognizeScoreboard(
   if (numericResults.length !== numericCells.length || nameResults.length !== nameCells.length) {
     throw new Error('Recognizer returned an unexpected number of results');
   }
+  // 2b) Adaptive TTA: one extra batch only for borderline numeric cells.
+  await applyAdaptiveTta(numericCells, numericResults, thresholds, recognize);
   const recByCell = new Map<string, Recognition>();
   const key = (row: number, kind: CellKind) => `${row}:${kind}`;
   numericCells.forEach((c, i) => recByCell.set(key(c.row, c.kind), numericResults[i]));

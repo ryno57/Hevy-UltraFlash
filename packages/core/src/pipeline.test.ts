@@ -132,6 +132,42 @@ describe('recognizeScoreboard orchestration (fake recognizer)', () => {
     ]);
   });
 
+  it('runs adaptive TTA only for borderline numeric cells and boosts on agreement', async () => {
+    const image = await loadImage();
+    const truthNumber = String(TRUTH.rows[0].number);
+    const numericQueue: Recognition[] = [];
+    TRUTH.rows.forEach((row, i) => {
+      numericQueue.push(
+        rec(String(row.pos)),
+        rec(String(row.number), i === 0 ? 0.55 : 0.99),
+        rec(row.result.raw),
+        rec(row.bestLap.raw),
+      );
+    });
+    const nameQueue = TRUTH.rows.map((row) => rec(row.driver));
+    let numericCalls = 0;
+    let ttaCropCount = 0;
+    const result = await recognizeScoreboard(
+      image,
+      async (task, crops) => {
+        if (task === 'names') return crops.map(() => nameQueue.shift() ?? rec(''));
+        numericCalls++;
+        if (numericCalls === 1) return crops.map(() => numericQueue.shift() ?? rec(''));
+        ttaCropCount = crops.length;
+        return crops.map(() => rec(truthNumber, 0.9));
+      },
+      { session: 'race' },
+    );
+
+    expect(numericCalls).toBe(2);
+    expect(ttaCropCount).toBe(2); // TTA_SHIFTS for the single borderline badge
+    const number = result.scoreboard.rows[0].number;
+    expect(number.status).toBe('ok');
+    expect(number.value).toBe(truthNumber);
+    expect(number.confidence).toBeCloseTo((0.55 + 0.9 + 0.9) / 3);
+    expect(result.scoreboard.review.fields).toEqual([]);
+  });
+
   it('keeps every threshold above the 0.5 grammar-repair ceiling', () => {
     for (const value of Object.values(DEFAULT_THRESHOLDS)) {
       expect(value).toBeGreaterThan(0.5);
