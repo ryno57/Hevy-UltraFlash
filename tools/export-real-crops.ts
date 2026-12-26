@@ -5,6 +5,7 @@ import {
   extractCellInk,
   INPUT_HEIGHT,
   INPUT_WIDTHS,
+  motogp20InkOptions,
   type CellKind,
   type GroundTruth,
 } from '@hevy/core';
@@ -118,7 +119,8 @@ for (const labelFile of labelFiles) {
         skippedBlank++;
         continue;
       }
-      const crop = extractCellInk(image, rowGeo.cells[kind], kind, width);
+      const extraction = layout.game === 'motogp20' ? motogp20InkOptions(rowIdx, kind) : undefined;
+      const crop = extractCellInk(image, rowGeo.cells[kind], kind, width, undefined, extraction);
       if (crop.empty) {
         skippedEmpty++;
         console.warn(`  skip empty crop: ${labelFile} row ${rowIdx + 1} ${kind} (label ${JSON.stringify(label)})`);

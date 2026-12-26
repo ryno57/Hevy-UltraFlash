@@ -56,6 +56,26 @@ describe('layout detection on synthetic scoreboards', () => {
     expect(layout.rows).toHaveLength(0);
     expect(layout.warnings).toContain('no_rows_detected');
   });
+
+  it('rejects an uncropped full-screen style image with giant pseudo-rows', () => {
+    const width = 400;
+    const height = 300;
+    const data = new Uint8ClampedArray(width * height * 4).fill(20);
+    for (let i = 3; i < data.length; i += 4) data[i] = 255;
+    // One bright band spanning most of the height inside the scanned window.
+    for (let y = 30; y < 250; y++) {
+      for (let x = 20; x < 120; x++) {
+        const i = (y * width + x) * 4;
+        data[i] = 235;
+        data[i + 1] = 235;
+        data[i + 2] = 235;
+      }
+    }
+    const layout = detectLayout({ width, height, data });
+    expect(layout.ok).toBe(false);
+    expect(layout.rows).toHaveLength(0);
+    expect(layout.warnings).toContain('not_cropped_scoreboard');
+  });
 });
 
 describe('cell ink extraction on synthetic scoreboards', () => {

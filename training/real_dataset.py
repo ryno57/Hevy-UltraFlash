@@ -33,20 +33,36 @@ class RealCropDataset(Dataset):
     """Labeled real normalized ink crops (optionally lightly augmented)."""
 
     def __init__(self, meta_path: str | Path, task: str, augment: bool = False, seed: int = 0):
-        self.meta_path = Path(meta_path)
-        meta: dict[str, Any] = json.loads(self.meta_path.read_text(encoding="utf-8"))
-        if meta.get("task") != task:
-            raise ValueError(f"{self.meta_path}: task {meta.get('task')!r} != {task!r}")
-        self.width = int(meta["width"])
-        self.height = int(meta["height"])
-        self.items: list[dict[str, Any]] = list(meta["items"])
-        bin_path = self.meta_path.with_suffix(".bin")
-        flat = np.fromfile(bin_path, dtype="<f4")
-        expected = len(self.items) * self.height * self.width
-        if flat.size != expected:
-            raise ValueError(f"{bin_path}: expected {expected} floats, got {flat.size}")
-        self.crops = flat.reshape(-1, self.height, self.width)
-        self.targets = [encode_label(str(item["label"]), task) for item in self.items]
+        raw_path = str(meta_path)
+        paths = [Path(p.strip()) for p in raw_path.split(",") if p.strip()]
+        if not paths:
+            raise ValueError("No real crop meta path given")
+        self.width = 0
+        self.height = 0
+        self.items: list[dict[str, Any]] = []
+        self.targets: list[list[int]] = []
+        crops_parts: list[np.ndarray] = []
+        for meta_file in paths:
+            meta: dict[str, Any] = json.loads(meta_file.read_text(encoding="utf-8"))
+            if meta.get("task") != task:
+                raise ValueError(f"{meta_file}: task {meta.get('task')!r} != {task!r}")
+            width = int(meta["width"])
+            height = int(meta["height"])
+            if self.width == 0:
+                self.width, self.height = width, height
+            elif (width, height) != (self.width, self.height):
+                raise ValueError(f"{meta_file}: shape {width}x{height} != {self.width}x{self.height}")
+            items = list(meta["items"])
+            bin_path = meta_file.with_suffix(".bin")
+            flat = np.fromfile(bin_path, dtype="<f4")
+            expected = len(items) * height * width
+            if flat.size != expected:
+                raise ValueError(f"{bin_path}: expected {expected} floats, got {flat.size}")
+            crops_parts.append(flat.reshape(-1, height, width))
+            self.items.extend(items)
+            for item in items:
+                self.targets.append(encode_label(str(item["label"]), task))
+        self.crops = np.concatenate(crops_parts, axis=0)
         self.augment = augment
         self.seed = seed
 

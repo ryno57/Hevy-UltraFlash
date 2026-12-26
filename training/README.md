@@ -28,15 +28,16 @@ python training/train.py --task names   --steps 3200 --batch-size 64 --workers 2
 
 # 2bis) Fine-tune réel du modèle numérique
 #   Exporter les crops normalisés (mêmes crops que l'inférence TS) depuis la vérité locale
-npm run export-real -- --task numeric --out training/.cache/real-numeric-all
+npm run export-real -- --task numeric --dataset data/annotations/real --out training/.cache/real-numeric-all
+npm run export-real -- --task numeric --dataset data/annotations/motogp20 --out training/.cache/motogp20-numeric
 #   (split honnête possible : --exclude a,b,c pour l'entraînement, --only a,b,c pour la validation)
 #   Reprendre depuis best.pt, mélange synthétique + réel (35 % de réel)
-python training/train.py --task numeric \
-  --init training/runs/numeric-1-20261226-073245/best.pt \
-  --real-meta training/.cache/real-numeric-all.json --real-ratio 0.35 \
-  --real-val training/.cache/real-numeric-all.json --steps 1200 --batch-size 32 \
-  --lr 3e-4 --workers 2 --val-every 100 --val-samples 320 --seed 11 \
-  --run-dir training/runs/numeric-ft-real --trained-on "synthetic-v1+real-v1"
+python training/train.py --task numeric --init training/runs/numeric-ft-real/best.pt \
+  --real-meta "training/.cache/real-numeric-all.json,training/.cache/motogp20-numeric.json" \
+  --real-ratio 0.4 \
+  --real-val "training/.cache/real-numeric-all.json,training/.cache/motogp20-numeric.json" \
+  --steps 1400 --batch-size 32 --lr 3e-4 --workers 2 --val-every 100 --val-samples 320 --seed 23 \
+  --run-dir training/runs/numeric-ft-v130 --trained-on "synthetic-v1+real-v1+motogp20-v1"
 
 # 3) Évaluation synthétique (6 fixtures commitées par défaut, ou un dossier généré)
 npm run eval -- --verbose
@@ -61,7 +62,7 @@ Sur Windows, si `npm` est bloqué par la politique PowerShell, utilise `npm.cmd`
 
 | Modèle | Fichier | Taille | Version poids | Entraînement | Val exact | Params |
 |---|---|---|---|---|---|---|
-| numeric | `ultraflash-numeric.onnx` | 839 Ko | 1.2.0 | synthétique v1 + fine-tune réel v1 (`synthetic-v1+real-v1`, 1200 steps) | 100 % synthétique · 99,8 % crops réels (498/499, in-sample) | 213 785 |
+| numeric | `ultraflash-numeric.onnx` | 839 Ko | 1.3.0 | synthétique v1 + fine-tune réel v1 (MotoGP 24) + fine-tune mixte v1.3.0 (MotoGP 24 + MotoGP 20) | 99,69 % synthétique · 99,76 % crops réels (828/830, in-sample) | 213 785 |
 | names | `ultraflash-names.onnx` | 966 Ko | 1.0.0 (inchangé) | synthétique v1 | 97,25 % (step 3200, CER 0,37 %) | 246 209 |
 
 Évaluation bout-en-bout sur les 6 fixtures synthétiques commitées (62 lignes, `npm run eval`) :
@@ -82,15 +83,22 @@ Lignes cœur exactes : 62/62 (100 %) ; tous champs inclus pilote : 61/62. Latenc
 - **Protocole final** : reprise du `best.pt` synthétique (`numeric-1-20261226-073245`, step 2400), mélange **65 % synthétique / 35 % réel** (`--real-ratio 0.35`), 1200 steps, batch 32, lr `3e-4`, augmentation d'encre légère sur les crops réels, sélection sur `(exact réel, exact synthétique)`.
 - **Résultat** : validation synthétique 100 %, crops réels 498/499 (99,8 %, seul le crop du meilleur tour `usaGP_quali` P1 reste sous le seuil de confiance — le texte est désormais juste, et la TTA adaptative le rattrape en bout-en-bout).
 - **Honnêteté** : le fine-tune final voit ces 11 captures, donc la métrique réelle est **in-sample**. Un essai avec 8 captures d'entraînement / 3 de validation (USA quali, Thaïlande quali 1, Tchéquie race) donne 98,59 % → 98,59 % exact (CER 2,18 % → 2,02 %) : les 2 crops difficiles ne sont corrigés que lorsqu'ils sont vus à l'entraînement. À confirmer sur de nouvelles captures/circuits.
-- **Modèle de noms** : toujours synthétique v1.0.0 (pilote optionnel ; 85,7 % sur le réel, aucun impact sur les champs critiques).
+- **Modèle de noms** : toujours synthétique v1.0.0 (pilote optionnel ; 85,7 % sur MotoGP 24, 84,5 % sur MotoGP 20, aucun impact sur les champs critiques).
+
+### Fine-tune mixte v1.3.0 (MotoGP 24 + MotoGP 20)
+
+- **Données** : 830 crops numériques réels = 499 MotoGP 24 (`real-numeric-all`) + 331 MotoGP 20 (`motogp20-numeric`, inclut les 10 stickers P1 et les placeholders `--:--.---`), exportés avec la politique d'encre `motogp20InkOptions` pour MotoGP 20 (`npm run export-real -- --dataset data/annotations/motogp20 --task numeric --out training/.cache/motogp20-numeric`).
+- **Protocole** : reprise du `best.pt` v1.2.0 (`numeric-ft-real`, step 1200), mélange **60 % synthétique / 40 % réel** (`--real-meta "real-numeric-all.json,motogp20-numeric.json" --real-ratio 0.4`), 1400 steps, batch 32, lr `3e-4`, seed 23, `trainedOn: synthetic-v1+real-v1+motogp20-v1`.
+- **Résultat** : meilleur checkpoint step 1000 — synthétique 99,69 %, réel 828/830 (99,76 %). Export `ultraflash-numeric.onnx` 839 Ko (parité ONNX 5,7e-6), `manifest.modelVersion 1.3.0`.
+- **Effet bout-en-bout** : MotoGP 20 passe de 67/84 (79,8 %) à **73/84 (86,9 %)** lignes cœur (positions 100 %, résultat 100 %, meilleur tour 98,8 %, badges P2+ 74/74, stickers P1 lus 10/10 mais toujours signalés par politique) ; MotoGP 24 reste à **126/126 (100 %)** et le synthétique à 62/62. ⚠️ in-sample : à confirmer sur de nouvelles captures.
 
 ## Fine-tune sur données réelles (outillage en place)
 
-1. Remplir `data/captures.txt` + déposer les crops dans `data/crops/`.
-2. Créer la vérité locale dans `data/annotations/real/` (image + JSON, en suivant l'écran).
-3. `npm run export-real -- --task numeric --out training/.cache/real-numeric-all` extrait les crops normalisés (mêmes prétraitements que l'inférence TS, labels depuis la vérité).
-4. Reprendre l'entraînement depuis le `best.pt` synthétique avec `--init`, en mélangeant synthétique et réel (`--real-meta`, `--real-ratio`) ; surveiller la validation réelle (`--real-val`) et la validation synthétique pour éviter l'oubli.
-5. Vérifier `npm run eval` (fixtures + `data/annotations/real`) puis le test navigateur. Le manifeste et le `modelVersion` sont mis à jour par `train.py`.
+1. Remplir `data/captures.txt` + déposer les crops dans `data/crops/` (MotoGP 24 : `crops/motogp24/`, MotoGP 20 : `crops/motogp20/`). Les captures plein écran (`crops/fullscreen/`) ne servent qu'au test de refus.
+2. Créer la vérité locale dans `data/annotations/<jeu>/` (`real/` pour MotoGP 24, `motogp20/` pour MotoGP 20 : image + JSON, en suivant l'écran).
+3. `npm run export-real -- --dataset data/annotations/<jeu> --task numeric --out training/.cache/<jeu>-numeric` extrait les crops normalisés (mêmes prétraitements que l'inférence TS, labels depuis la vérité ; la politique d'encre MotoGP 20 est appliquée automatiquement).
+4. Reprendre l'entraînement depuis le `best.pt` précédent avec `--init`, en mélangeant synthétique et réel (`--real-meta` accepte plusieurs JSON séparés par des virgules, `--real-ratio`) ; surveiller la validation réelle (`--real-val`) et la validation synthétique pour éviter l'oubli.
+5. Vérifier `npm run eval` (fixtures, `data/annotations/real`, `data/annotations/motogp20`) puis le test navigateur. Le manifeste et le `modelVersion` sont mis à jour par `train.py`.
 
 ## Structure
 

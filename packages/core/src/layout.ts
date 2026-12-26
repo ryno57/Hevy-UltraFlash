@@ -1,8 +1,10 @@
 import { clamp, colorDistance, estimateRowBackgrounds } from './image';
+import { detectLayoutMotogp20 } from './layoutMotogp20';
 import { DEFAULT_PROFILE, LAYOUT_CONSTANTS } from './profile';
 import type {
   Box,
   CellKind,
+  GameKind,
   LayoutProfile,
   LayoutResult,
   RGBAImage,
@@ -184,10 +186,41 @@ function findBadgeColumn(
 }
 
 /**
- * Detect row bands, the badge column anchor and the five cell boxes.
- * Pure deterministic geometry: no models involved.
+ * Auto layout dispatch: try the MotoGP 20 two-zone detector first (it only
+ * succeeds on that signature), then the default MotoGP 24 cropped profile.
+ * Pass `game` to force one family.
  */
-export function detectLayout(image: RGBAImage, overrides?: Partial<LayoutProfile>): LayoutResult {
+export function detectLayout(
+  image: RGBAImage,
+  overrides?: Partial<LayoutProfile>,
+  game: 'auto' | GameKind = 'auto',
+): LayoutResult {
+  if (!overrides && (game === 'auto' || game === 'motogp20')) {
+    const mgp20 = detectLayoutMotogp20(image);
+    if (mgp20) return mgp20;
+    if (game === 'motogp20') {
+      return {
+        ok: false,
+        warnings: ['motogp20_layout_not_found'],
+        game: 'motogp20',
+        rows: [],
+        rowPitch: 0,
+        scale: 0,
+        badgeCenterX: 0,
+        badgeWidth: 0,
+        imageWidth: image.width,
+        imageHeight: image.height,
+      };
+    }
+  }
+  return detectLayoutMotoGp24(image, overrides);
+}
+
+/**
+ * Detect row bands, the badge column anchor and the five cell boxes
+ * (MotoGP 24 cropped layout). Pure deterministic geometry: no models involved.
+ */
+function detectLayoutMotoGp24(image: RGBAImage, overrides?: Partial<LayoutProfile>): LayoutResult {
   const profile = mergeProfile(overrides);
   const { width, height } = image;
   const warnings: string[] = [];
@@ -196,6 +229,7 @@ export function detectLayout(image: RGBAImage, overrides?: Partial<LayoutProfile
     return {
       ok: false,
       warnings: ['image_too_small'],
+      game: 'motogp24',
       rows: [],
       rowPitch: 0,
       scale: 0,
@@ -212,6 +246,7 @@ export function detectLayout(image: RGBAImage, overrides?: Partial<LayoutProfile
     return {
       ok: false,
       warnings: ['no_rows_detected'],
+      game: 'motogp24',
       rows: [],
       rowPitch: 0,
       scale: 0,
@@ -227,6 +262,23 @@ export function detectLayout(image: RGBAImage, overrides?: Partial<LayoutProfile
   for (let i = 1; i < centers.length; i++) diffs.push(centers[i] - centers[i - 1]);
   let rowPitch = diffs.length > 0 ? median(diffs) : (bands[0].bottom - bands[0].top) / 0.6875;
   if (!(rowPitch > 0)) rowPitch = Math.max(8, height / Math.max(1, bands.length));
+
+  // A cropped scoreboard has rows of ~8-10% of the image height; giant
+  // pseudo-rows mean an uncropped/full-screen capture (rider panel + HUD).
+  if (rowPitch > height * 0.2) {
+    return {
+      ok: false,
+      warnings: ['not_cropped_scoreboard'],
+      game: 'motogp24',
+      rows: [],
+      rowPitch,
+      scale: 0,
+      badgeCenterX: 0,
+      badgeWidth: 0,
+      imageWidth: width,
+      imageHeight: height,
+    };
+  }
 
   if (diffs.length > 0) {
     const bad = diffs.filter((d) => Math.abs(d - rowPitch) > rowPitch * 0.25);
@@ -276,6 +328,7 @@ export function detectLayout(image: RGBAImage, overrides?: Partial<LayoutProfile
   return {
     ok: rows.length > 0,
     warnings,
+    game: 'motogp24',
     rows,
     rowPitch,
     scale,

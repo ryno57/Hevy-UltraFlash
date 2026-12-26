@@ -147,9 +147,9 @@ def main() -> None:
     ap.add_argument("--no-export", action="store_true")
     # Fine-tuning on real crops (see tools/export-real-crops.ts).
     ap.add_argument("--init", type=str, default=None, help="checkpoint to continue from (fine-tune)")
-    ap.add_argument("--real-meta", type=str, default=None, help="exported real crops .json for training")
+    ap.add_argument("--real-meta", type=str, default=None, help="exported real crops .json path(s), comma-separated")
     ap.add_argument("--real-ratio", type=float, default=0.3, help="share of real crops per batch (0..1)")
-    ap.add_argument("--real-val", type=str, default=None, help="exported real crops .json for validation")
+    ap.add_argument("--real-val", type=str, default=None, help="exported real crops .json path(s) for validation, comma-separated")
     ap.add_argument("--trained-on", type=str, default="synthetic-v1", help="manifest provenance label")
     args = ap.parse_args()
 

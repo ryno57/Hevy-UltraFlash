@@ -2,6 +2,24 @@
 
 Toutes les évolutions notables sont listées ici. Format des commits : `Build X.Y.Z — résumé`.
 
+## Build 1.3.0 — 2026-12-26
+
+### Support MotoGP 20 + fine-tune numérique mixte (UltraFlash 1.3.0)
+
+- **Nouveau détecteur de layout MotoGP 20** (`packages/core/src/layoutMotogp20.ts`, dispatch auto dans `detectLayout`) :
+  - deux zones : carte **P1 à gauche** (grand « 1 », sticker numéro custom, nom, temps de course ou « POLE POSITION » + meilleur tour) et **liste P2+ à droite** (position, badge coloré, nom, écart/NC, meilleur tour, drapeau, écurie) ;
+  - grille des lignes calée sur les noms blancs + validation par contenu dans la zone résultat/meilleur tour ; colonne badge détectée par saturation ; colonnes et carte P1 positionnées relativement au centre de badge et au pas de ligne (échelle adaptative) ;
+  - `LayoutResult.game` (`motogp20` / `motogp24`), option `PipelineOptions.game`.
+- **Extraction d'encre adaptée MotoGP 20** (`ink.ts`, `motogp20InkOptions`) : fonds par ouverture locale (`localOpen`), médiane séparable (`localMedian`), surface quadratique ajustée sur les bandes haut/bas (`polyFit`), étirement de contraste des cellules très pâles (`autoContrast`), inset de badge ajustable (`badgeInsetFraction` 0,14). Le mode par défaut MotoGP 24 reste inchangé.
+- **P1 MotoGP 20** : numéro uniquement sous forme de **sticker custom** → extraction sans isolation badge et **confiance plafonnée à 0,5** : jamais auto-accepté (`low_confidence`, `raw` conservé comme suggestion) ; le fine-tune lit désormais les 10 stickers justes en brut.
+- **Garde-fou plein écran** : un layout dont le pas de ligne dépasse 20 % de la hauteur est rejeté (`not_cropped_scoreboard`) ; les 6 captures plein écran fournies sont refusées proprement (0 ligne, export désactivé, conseil de cadrage affiché). Un test unitaire verrouille la règle.
+- **Golden set MotoGP 20** : 10 captures (Autriche, Tchéquie, Allemagne, Saint-Marin, Valence — quali + course), **84 lignes**, vérité lue sur l'écran dans `data/annotations/motogp20/` (ignorée par git). Avant fine-tune : 67/84 (79,8 %) lignes cœur, meilleur tour 92,9 %, stickers P1 5/10.
+- **Fine-tune `numeric` v1.3.0** : jeu réel combiné **830 crops** (499 MotoGP 24 + 331 MotoGP 20), 40 % de réel / 60 % de synthétique, 1400 steps depuis le checkpoint v1.2.0, batch 32, lr `3e-4`, seed 23. `ultraflash-numeric.onnx` 839 Ko (parité 5,7e-6) ; manifeste : `modelVersion: "1.3.0"`, `trainedOn: "synthetic-v1+real-v1+motogp20-v1"`, `valExact 0.9969` (synthétique), `realValExact 0.9976` (830 crops). `names` inchangé (v1.0.0, optionnel).
+- **Résultats MotoGP 20 (84 lignes)** : positions 100 %, résultat 100 %, meilleur tour **98,8 %** (1 abstention, raw correct), numéros **88,1 %** (74/74 badges de droite acceptés justes + 10/10 stickers P1 lus justes mais volontairement signalés) → **73/84 (86,9 %) lignes cœur exactes**, **0 fausse acceptation critique**. Pilote optionnel 84,5 % (8 écarts non bloquants).
+- **Non-régression MotoGP 24 / synthétique** : MotoGP 24 **126/126 (100 %)** lignes cœur, synthétique **62/62 (100 %)** ; 0 fausse acceptation.
+- **Tests** : 81 tests (`layout.test.ts` garde-fou plein écran, `inkModes.test.ts` modes de fond/autoContrast/politique MotoGP 20).
+- ⚠️ Fine-tune in-sample sur ces captures (même réserve que le Build 1.2.0) : à confirmer sur de nouvelles captures MotoGP 20/24.
+
 ## Build 1.2.1 — 2026-12-26
 
 ### Dossiers de dépôt pour les prochaines captures

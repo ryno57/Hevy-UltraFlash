@@ -9,7 +9,7 @@ Dépose une capture **déjà recadrée** (colonne position → meilleur tour) : 
 - **Prudent par design** : un chiffre douteux n'est jamais inventé — il passe en `low_confidence` et apparaît dans la liste des points à vérifier.
 - **Hébergement statique** : prévu pour Vercel Hobby (aucune fonction serverless, aucun coût de calcul).
 
-> **Build 1.2.1** : toute la chaîne est fonctionnelle et testée sur **11 vraies captures MotoGP 24** (Japon, Thaïlande, USA, Portugal, Tchéquie — 126 lignes). Le modèle **`numeric` UltraFlash v1.2.0** est pré-entraîné sur tableaux synthétiques puis **fine-tuné sur ces captures réelles** ; le modèle `names` reste synthétique v1.0.0 (optionnel). **Ton site résout le nom officiel via le numéro** ; les champs critiques sont position, numéro, résultat/écart et meilleur tour. ⚠️ Fine-tune réel **in-sample** : la tenue hors captures vues reste à confirmer avec de nouvelles captures/circuits (dépôt MotoGP 20 : `data/crops/motogp20/`, plein écran : `data/crops/fullscreen/`).
+> **Build 1.3.0** : support **MotoGP 24 ET MotoGP 20** (détection automatique du layout : bloc recadré MotoGP 24 ou écran deux zones MotoGP 20 avec carte P1 à gauche et liste P2+ à droite). Testé sur **21 vraies captures** (11 MotoGP 24 / 126 lignes + 10 MotoGP 20 / 84 lignes) ; le modèle **`numeric` UltraFlash v1.3.0** est pré-entraîné sur synthétique puis fine-tuné sur MotoGP 24 + MotoGP 20, `names` reste synthétique v1.0.0 (optionnel). **Ton site résout le nom officiel via le numéro** ; champs critiques = position, numéro, résultat/écart, meilleur tour. ⚠️ Fine-tune **in-sample** sur ces captures : à confirmer sur de nouvelles captures/circuits. Les captures **plein écran non recadrées** sont refusées proprement (conseil de cadrage, aucune ligne).
 
 ---
 
@@ -46,7 +46,7 @@ Pour le développement IA (Python) : `pip install -r training/requirements.txt`,
 | Brique | Détail |
 |---|---|
 | **Import** | Glisser-déposer, sélecteur, collage Ctrl+V, 2 exemples intégrés, guide de cadrage visuel |
-| **Layout** | Lignes détectées par activité de l'encre, ancrage sur la colonne des badges, colonnes à l'échelle du pas de ligne — testé de 768 à 1536 px et 7 à 12 lignes |
+| **Layout** | MotoGP 24 (bloc recadré : lignes par activité d'encre, badge, colonnes à l'échelle) ou MotoGP 20 (deux zones détectées automatiquement : carte P1 + liste P2+) ; testé de 629 à 911 px de haut ; refus propre des captures plein écran |
 | **Encre** | Fond local par cellule : ligne joueur rouge, textes orange/rouge, badges clairs ou foncés, tuile noire du meilleur tour |
 | **OCR** | `ultraflash-numeric.onnx` (positions, n° de badge, temps, écarts, statuts) + `ultraflash-names.onnx` (pilotes, accents, `♥`, `▲`), un batch par tâche, CTC glouton avec confiance ; décodage contraint par grammaire de format pour les colonnes numériques (une sortie gloutonne invalide est réparée en candidat valide toujours signalé `low_confidence`) |
 | **Parsing** | `mm:ss.mmm`, `h:mm:ss.mmm`, virgule/point, `+S.mmm`, `+M:SS.mmm`, `+1LAP`, `NC/DNF/DNS/DSQ/DQ/RET/OUT/WD`, placeholder `--:--.---` |
@@ -111,7 +111,7 @@ CHANGELOG.md              historique des Builds
 | `numeric` | 4 conv + pool → BiGRU(96) → FC(41) | 213 785 | `1×32×192` | `ultraflash-numeric.onnx` | 839 Ko |
 | `names` | 4 conv + pool → BiGRU(96) → FC(209) | 246 209 | `1×32×320` | `ultraflash-names.onnx` | 966 Ko |
 
-Pré-entraînement synthétique (crops rendus couleur → même transformation d'encre que le TS → flou/JPEG/échelle/bruit/couleurs/polices). Depuis le **Build 1.2.0**, `numeric` est **fine-tuné sur les crops réels** (mélange 65/35 synthétique/réel, 1200 steps depuis le checkpoint synthétique ; `trainedOn: "synthetic-v1+real-v1"`, `realValExact: 0.998`). `names` reste synthétique v1.0.0. Le manifeste (`apps/web/public/models/manifest.json`) embarque engine/modèle/version, les charsets et les dimensions d'entrée.
+Pré-entraînement synthétique (crops rendus couleur → même transformation d'encre que le TS → flou/JPEG/échelle/bruit/couleurs/polices). **Build 1.2.0** : `numeric` fine-tuné sur MotoGP 24 (499 crops) ; **Build 1.3.0** : fine-tune mixte MotoGP 24 + MotoGP 20 (830 crops réels, 40 % de réel, 1400 steps, `trainedOn: "synthetic-v1+real-v1+motogp20-v1"`, `realValExact: 0.9976`, `valExact: 0.9969`). `names` reste synthétique v1.0.0. Le manifeste (`apps/web/public/models/manifest.json`) embarque engine/modèle/version, les charsets et les dimensions d'entrée.
 
 #### Résultats synthétiques (6 fixtures commitées, 62 lignes)
 
@@ -148,7 +148,28 @@ Captures : Japon, Thaïlande, USA/Indianapolis, Portugal/Portimao et Tchéquie/B
 - **TTA adaptative** : batches de 2 passes ±2 px uniquement pour les cellules borderline (`0,4 × seuil ≤ confiance < seuil + 0,10`) ; accord unanime → médiane, désaccord → pénalité `(voix/total)²` sous 0,60 donc signalé.
 - Les 18 écarts de pilotes sont des détails de casse/accents ou symboles (`Duży DYM` → `DVM`/`DVYM`, `ZORREEZY` → `ZORREEZV`, `▲` → `4`, `creusator` → `Creusator`) : **non bloquants**, le site résout le nom par le numéro.
 - Les pages officielles Lote League divergent parfois de l'écran (Japon : badges 1/21/86 vs 30/78/89 ; USA : Zorreezy 86 vs 89 ; Portugal : badge 2 partagé vs 54 ; Tchéquie : P7 27 vs 31) : la vérité suit la capture. De même, un numéro n'est pas unique (deux pilotes en `#4`/`#2`).
-- **Prochaine étape** : de nouvelles captures (autres circuits/sessions) pour mesurer la généralisation hors in-sample, éventuellement fine-tune de `names` (optionnel), réalisme synthétique (`écart = bestLap − pole` en qualifs).
+
+#### Test MotoGP 20 (10 captures, 84 lignes)
+
+Écran MotoGP 20 : carte **P1 à gauche** (le numéro n'existe que sous forme de **sticker custom**, pas de badge propre) et liste P2+ à droite. Vérité lue à l'écran dans `data/annotations/motogp20/` (ignorée par git). **Avant fine-tune** (modèle 1.2.0) : 67/84 (79,8 %) lignes cœur, meilleur tour 92,9 %, stickers P1 5/10. **Après fine-tune 1.3.0** :
+
+| Champ | Rôle | Exact | Abstention / revue | Fausse acceptation |
+|---|---|---|---|---|
+| Position | critique | 100 % | 0 % | 0 |
+| Numéro de badge | critique | 88,1 % (74/74 P2+ acceptés + 10/10 stickers P1 lus justes mais signalés) | 11,9 % (stickers P1) | 0 |
+| Résultat / écart / statut | critique | 100 % | 0 % | 0 |
+| Meilleur tour | critique | 98,8 % | 1,2 % (1 chrono signalé, raw juste) | 0 |
+| Pilote | **optionnel / indicatif** | 84,5 % | 6,0 % | 8 |
+
+- **73 / 84 (86,9 %) lignes « cœur » exactes**, **0 fausse acceptation critique** ; les seuls points à confirmer sont les 10 numéros P1 (sticker custom, `low_confidence` par politique) et 1 meilleur tour (raw correct) — quelques secondes de retouche par capture.
+- **Sticker P1** : le fine-tune lit désormais les 10 stickers corrects en brut, mais l'IA ne les auto-accepte **jamais** (`confidence` plafonnée à 0,5) : le `raw` est une suggestion à confirmer.
+- In-sample comme MotoGP 24 : à reconfirmer sur d'autres captures/circuits MotoGP 20.
+
+#### Captures plein écran (non recadrées)
+
+Les 6 captures plein écran fournies (liste à droite + pilote à gauche sur fond de scène) sont **refusées proprement** : `layout.ok = false`, raison `not_cropped_scoreboard`, 0 ligne, export désactivé, conseil « Capture non recadrée ? Dépose uniquement le bloc de résultats… ». Un test unitaire verrouille la règle (pas de lignes inventées).
+
+- **Prochaine étape** : de nouvelles captures (MotoGP 20 et 24, autres circuits/sessions) pour mesurer la généralisation hors in-sample ; éventuellement fine-tune du modèle de noms (optionnel) et auto-crop des captures plein écran si souhaité.
 
 ---
 
@@ -188,11 +209,12 @@ Limites Vercel Hobby : usage **personnel non commercial**, 100 Go de transfert/m
 
 ## Limites connues / feuille de route
 
-- **`numeric` fine-tuné sur réel (Build 1.2.0)** : 11 captures / 126 lignes / 499 crops réels (in-sample) ; `names` toujours synthétique v1.0.0 (optionnel). Les seuils par champ sont calibrés sur ce petit golden set + les 6 fixtures : à reconfirmer sur d'autres captures/circuits.
+- **`numeric` fine-tuné sur réel (Builds 1.2.0/1.3.0)** : MotoGP 24 (11 captures / 126 lignes / 499 crops) + MotoGP 20 (10 captures / 84 lignes / 331 crops), in-sample ; `names` toujours synthétique v1.0.0 (optionnel). Les seuils par champ sont calibrés sur le petit golden set + les 6 fixtures : à reconfirmer sur d'autres captures/circuits.
+- **Plein écran non recadré** : refusé proprement (`not_cropped_scoreboard`) ; pas d'auto-crop pour l'instant (cadrage manuel requis).
 - **Cadrage volontairement manuel** : un guide et un exemple sont fournis ; une capture non recadrée ou trop serrée déclenche « Tableau non détecté » plutôt qu'un résultat faux.
 - **Lignes partielles** : une ligne coupée en haut/bas est ignorée (détection basée sur les badges) ; inclure toutes les lignes dans le crop.
 - **Hors périmètre** : drapeaux, écuries, panneau pilote (éliminés par le cadrage), inférence de session (métadonnée optionnelle), emojis/glyphes non latins (seuls `♥` et `▲` sont couverts).
-- **Prochaines étapes** : nouvelles captures réelles hors in-sample (autres circuits/sessions), fine-tune optionnel de `names`, réalisme synthétique (`écart ≈ bestLap − pole` en qualifs), éventuellement détection auto du crop et API/CLI Node.
+- **Prochaines étapes** : nouvelles captures réelles hors in-sample (MotoGP 20 et 24), fine-tune optionnel de `names`, auto-crop plein écran si souhaité, éventuellement API/CLI Node.
 
 ---
 
@@ -207,4 +229,5 @@ Limites Vercel Hobby : usage **personnel non commercial**, 100 Go de transfert/m
 - **TTA adaptative (Build 1.1.3, ajustée 1.2.0)** : seules les cellules numériques borderline (`0,4 × seuil ≤ confiance < seuil + 0,10`) reçoivent un batch de 2 passes décalées ±2 px ; accord unanime → **médiane** des confiances (une passe basse isolée ne veto plus), désaccord → moyenne × (voix/total)² (< 0,60) donc signalé ; variante vide ignorée. Aucun appel OCR supplémentaire si aucune cellule n'est limite.
 - **Fine-tune réel (Build 1.2.0)** : `npm run export-real` extrait les crops normalisés + labels (`.json` + `.bin`) ; `training/train.py --init <best.pt> --real-meta ... --real-ratio 0.35 --real-val ...` mélange synthétique et réel et sélectionne sur `(exact réel, exact synthétique)`. Détail et limites in-sample dans `training/README.md`.
 - **Cohérence (Build 1.1.1)** : une cellule incohérente (valeur invraisemblable, best lap > temps de course, best lap aberrant vs la médiane du crop, écart > temps total, écarts non monotones avec attribution spike/drop, position non croissante) est **rétrogradée** `low_confidence` — valeur/`ms` retirés, `raw` conservé, raison dans `review.fields` — jamais réécrite. Un pic d'écart isolé ne fait pas tomber ses voisins corrects. La relation `écart ≈ bestLap − pole` en qualifs (vraie sur les captures MotoGP 24) n'est pas encore exploitée : le générateur synthétique ne la modélise pas.
-- **Tests** : `parse.test.ts`, `grammar.test.ts` (grammaires de format par colonne), `layout.test.ts` (géométrie + encre sur 6 fixtures), `pipeline.test.ts` (orchestration, abstention, layout inconnu, seuils par champ, plancher > 0,5, TTA de bout en bout), `validate.test.ts` (pole vide en qualifs, non-cascade des positions, `fastestVisible`, pilote non bloquant, score cœur, éval, règles de cohérence), `tta.test.ts` (déclenchement, décalage, vote, désaccord), `quality.test.ts` (netteté, image nette, demi-résolution, flou), `ctc.test.ts` (glouton + décodage contraint par grammaire) — **77 tests**.
+- **MotoGP 20 (Build 1.3.0)** : détection auto d'un second layout (`layoutMotogp20.ts`) — carte P1 à gauche (sticker numéro custom) + liste P2+ à droite ; grille des lignes calée sur les noms + contenu résultat/meilleur tour, badge par saturation, offsets relatifs au centre de badge. Extraction d'encre dédiée par cellule (`motogp20InkOptions`) : `localOpen` (texte blanc), `localMedian` (gros « 1 » P1), `polyFit` (chronos colorés : surface quadratique ajustée sur les bandes haut/bas), `autoContrast` (chiffres gris pâles), inset de badge 0,14. Le sticker P1 est plafonné à `STICKER_MAX_CONFIDENCE = 0.5` → toujours `low_confidence`, jamais `ok`. Garde-fou plein écran : `rowPitch > 0,2 × hauteur` → `not_cropped_scoreboard` (0 ligne).
+- **Tests** : `parse.test.ts`, `grammar.test.ts` (grammaires de format par colonne), `layout.test.ts` (géométrie + encre sur 6 fixtures, refus plein écran), `inkModes.test.ts` (modes de fond MotoGP 20, autoContrast, politique d'extraction), `pipeline.test.ts` (orchestration, abstention, layout inconnu, seuils par champ, plancher > 0,5, TTA de bout en bout), `validate.test.ts` (pole vide en qualifs, non-cascade des positions, `fastestVisible`, pilote non bloquant, score cœur, éval, règles de cohérence), `tta.test.ts` (déclenchement, décalage, vote, désaccord), `quality.test.ts` (netteté, image nette, demi-résolution, flou), `ctc.test.ts` (glouton + décodage contraint par grammaire) — **81 tests**.

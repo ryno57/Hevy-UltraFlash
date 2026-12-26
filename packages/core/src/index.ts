@@ -2,6 +2,7 @@ export * from './types';
 export * from './profile';
 export * from './image';
 export * from './layout';
+export * from './layoutMotogp20';
 export * from './ink';
 export * from './parse';
 export * from './grammar';

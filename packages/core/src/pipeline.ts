@@ -1,5 +1,6 @@
 import { INPUT_WIDTHS, extractCellInk } from './ink';
 import { detectLayout } from './layout';
+import { motogp20InkOptions } from './layoutMotogp20';
 import {
   parseBestLap,
   parseDriver,
@@ -35,6 +36,9 @@ import { validateScoreboard } from './validate';
  *  - times/gaps/best laps stayed ≥ 0.90 when correct → conservative 0.80.
  * Every threshold must stay above 0.5: grammar-repaired decodings cap at 0.5.
  */
+/** MotoGP 20 P1 custom sticker number is never auto-accepted (0.5 < every threshold). */
+export const STICKER_MAX_CONFIDENCE = 0.5;
+
 export const DEFAULT_THRESHOLDS: DetectionThresholds = {
   posConfidence: 0.65,
   numberConfidence: 0.6,
@@ -63,7 +67,7 @@ export async function recognizeScoreboard(
   const t0 = now();
   const thresholds: DetectionThresholds = { ...DEFAULT_THRESHOLDS, ...(options.thresholds ?? {}) };
   const session: Session = options.session ?? null;
-  const layout = detectLayout(image, options.profile);
+  const layout = detectLayout(image, options.profile, options.game ?? 'auto');
   const tLayout = now();
 
   if (!layout.ok || layout.rows.length === 0) {
@@ -91,11 +95,17 @@ export async function recognizeScoreboard(
   for (const row of layout.rows) {
     for (const kind of CELL_KINDS) {
       const task = kind === 'driver' ? 'names' : 'numeric';
+      // MotoGP 20 shows P1's number as a custom sticker on the left card,
+      // not as a clean badge: use plain ink extraction for it.
+      const extraction =
+        layout.game === 'motogp20' ? motogp20InkOptions(row.index, kind) : undefined;
       const crop: InkCrop = extractCellInk(
         image,
         row.cells[kind],
         kind,
         INPUT_WIDTHS[task],
+        undefined,
+        extraction,
       );
       prepared.push({ row: row.index, kind, task, crop, box: row.cells[kind] });
     }
@@ -141,10 +151,16 @@ export async function recognizeScoreboard(
     const resultRec = get('result');
     const bestLapRec = get('bestLap');
 
+    // MotoGP 20 P1 shows its number as a custom sticker on the left card:
+    // never auto-trust it (cap below every threshold); raw stays as suggestion.
+    const stickerNumber = layout.game === 'motogp20' && rowGeo.index === 0;
+    const numberConfidence = stickerNumber
+      ? Math.min(numberRec.confidence, STICKER_MAX_CONFIDENCE)
+      : numberRec.confidence;
     return {
       index,
       pos: parsePosition(posRec.text, posRec.confidence, thresholds.posConfidence),
-      number: parseNumber(numberRec.text, numberRec.confidence, thresholds.numberConfidence),
+      number: parseNumber(numberRec.text, numberConfidence, thresholds.numberConfidence),
       driver: parseDriver(driverRec.text, driverRec.confidence, thresholds.nameConfidence, options.roster),
       result: parseResult(resultRec.text, resultRec.confidence, thresholds.resultConfidence),
       bestLap: parseBestLap(bestLapRec.text, bestLapRec.confidence, thresholds.bestLapConfidence),

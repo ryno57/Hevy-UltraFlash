@@ -184,7 +184,7 @@ interface BadgeRegion {
  * background-contrasting pixels; thin separators / next-row slivers are
  * separate small components and are ignored.
  */
-function findBadgeRegion(image: RGBAImage, box: Box): BadgeRegion | null {
+function findBadgeRegion(image: RGBAImage, box: Box, insetFraction = 0.16): BadgeRegion | null {
   const { width, data } = image;
   const cw = box.x1 - box.x0;
   const ch = box.y1 - box.y0;
@@ -308,13 +308,382 @@ function findBadgeRegion(image: RGBAImage, box: Box): BadgeRegion | null {
   // Inset to drop rounded corners, borders and antialiasing fringes.
   // 16% of the short side clears rounded corners at every screenshot scale
   // while leaving enough room for the badge digits.
-  const inset = Math.max(2, Math.round(Math.min(bw, bh) * 0.16));
+  const inset = Math.max(2, Math.round(Math.min(bw, bh) * insetFraction));
   const x0 = best.x0 + inset;
   const x1 = best.x1 - inset;
   const y0 = best.y0 + inset;
   const y1 = best.y1 - inset;
   if (x1 - x0 < 3 || y1 - y0 < 3) return null;
   return { x0, y0, x1, y1 };
+}
+
+export interface ExtractInkOptions {
+  /** Badge isolation (numbers only). Default true for `kind === 'number'`. */
+  badgeIsolation?: boolean;
+  /**
+   * Background model for plain cells: one median per column (default, works
+   * for MotoGP 24 crops), vertical interpolation between top/bottom column
+   * bands, a morphological opening that removes thin bright text strokes
+   * (MotoGP 20 white text), or per-row interpolation between the left and
+   * right strips of the cell (MotoGP 20 colored text on moving background).
+   */
+  background?: 'columnMedian' | 'verticalInterp' | 'localOpen' | 'localMedian' | 'edgeInterp' | 'polyFit';
+  /** Opening radius in pixels for `localOpen` (default 4). */
+  openRadius?: number;
+  /** Radius of the separable median background for `localMedian` (default 4). */
+  medianRadius?: number;
+  /** Override the vertical bbox border fraction (default BBOX_BORDER_Y_FRACTION). */
+  borderYFraction?: number;
+  /** Badge inset fraction (default 0.16). */
+  badgeInsetFraction?: number;
+  /** Boost low-contrast ink maps (per-cell gain, capped) before normalization. */
+  autoContrast?: boolean;
+}
+
+function openChannel(values: Float32Array, w: number, h: number, r: number): Float32Array {
+  const erode = new Float32Array(w * h);
+  const tmp = new Float32Array(w * h);
+  const out = new Float32Array(w * h);
+  // Horizontal min.
+  for (let y = 0; y < h; y++) {
+    const row = y * w;
+    for (let x = 0; x < w; x++) {
+      let m = values[row + x];
+      const a = Math.max(0, x - r);
+      const b = Math.min(w - 1, x + r);
+      for (let xx = a; xx <= b; xx++) {
+        const v = values[row + xx];
+        if (v < m) m = v;
+      }
+      tmp[row + x] = m;
+    }
+  }
+  // Vertical min.
+  for (let y = 0; y < h; y++) {
+    const a = Math.max(0, y - r);
+    const b = Math.min(h - 1, y + r);
+    for (let x = 0; x < w; x++) {
+      let m = tmp[a * w + x];
+      for (let yy = a + 1; yy <= b; yy++) {
+        const v = tmp[yy * w + x];
+        if (v < m) m = v;
+      }
+      erode[y * w + x] = m;
+    }
+  }
+  // Horizontal max.
+  for (let y = 0; y < h; y++) {
+    const row = y * w;
+    for (let x = 0; x < w; x++) {
+      let m = erode[row + x];
+      const a = Math.max(0, x - r);
+      const b = Math.min(w - 1, x + r);
+      for (let xx = a; xx <= b; xx++) {
+        const v = erode[row + xx];
+        if (v > m) m = v;
+      }
+      tmp[row + x] = m;
+    }
+  }
+  // Vertical max.
+  for (let y = 0; y < h; y++) {
+    const a = Math.max(0, y - r);
+    const b = Math.min(h - 1, y + r);
+    for (let x = 0; x < w; x++) {
+      let m = tmp[a * w + x];
+      for (let yy = a + 1; yy <= b; yy++) {
+        const v = tmp[yy * w + x];
+        if (v > m) m = v;
+      }
+      out[y * w + x] = m;
+    }
+  }
+  return out;
+}
+
+/**
+ * Per-row background: median of the left and right strips of each row,
+ * interpolated horizontally across the cell. Text must stay inside the central
+ * part of the box (the strips are pure background).
+ */
+function estimateEdgeInterpBackground(
+  image: RGBAImage,
+  box: Box,
+): { r: Float32Array; g: Float32Array; b: Float32Array } {
+  const { width, data } = image;
+  const w = box.x1 - box.x0;
+  const h = box.y1 - box.y0;
+  const sw = Math.max(2, Math.min(6, Math.round(w * 0.08)));
+  const r = new Float32Array(w * h);
+  const g = new Float32Array(w * h);
+  const b = new Float32Array(w * h);
+  const sampleR = new Array<number>(sw);
+  const sampleG = new Array<number>(sw);
+  const sampleB = new Array<number>(sw);
+  const medianOf = (values: number[]): number => {
+    const sorted = [...values].sort((a, b) => a - b);
+    return sorted[sorted.length >> 1] ?? 0;
+  };
+  for (let y = 0; y < h; y++) {
+    const row = ((box.y0 + y) * width + box.x0) * 4;
+    for (let k = 0; k < sw; k++) {
+      const iL = row + k * 4;
+      sampleR[k] = data[iL];
+      sampleG[k] = data[iL + 1];
+      sampleB[k] = data[iL + 2];
+    }
+    const lr = medianOf(sampleR);
+    const lg = medianOf(sampleG);
+    const lb = medianOf(sampleB);
+    for (let k = 0; k < sw; k++) {
+      const iR = row + (w - 1 - k) * 4;
+      sampleR[k] = data[iR];
+      sampleG[k] = data[iR + 1];
+      sampleB[k] = data[iR + 2];
+    }
+    const rr = medianOf(sampleR);
+    const rg = medianOf(sampleG);
+    const rb = medianOf(sampleB);
+    const span = Math.max(1, w - 1);
+    for (let x = 0; x < w; x++) {
+      const t = x / span;
+      r[y * w + x] = lr + (rr - lr) * t;
+      g[y * w + x] = lg + (rg - lg) * t;
+      b[y * w + x] = lb + (rb - lb) * t;
+    }
+  }
+  return { r, g, b };
+}
+
+/**
+ * Separable sliding median filter (replicated edges): removes thin strokes of
+ * either polarity (white, orange, red text; dark shadows) from the background.
+ */
+function medianFilterPass(
+  src: Float32Array,
+  w: number,
+  h: number,
+  r: number,
+  horizontal: boolean,
+): Float32Array {
+  const out = new Float32Array(w * h);
+  const hist = new Uint16Array(256);
+  const len = horizontal ? w : h;
+  const lines = horizontal ? h : w;
+  const at = (line: number, k: number): number => {
+    const kk = k < 0 ? 0 : k >= len ? len - 1 : k;
+    return src[horizontal ? line * w + kk : kk * w + line];
+  };
+  const put = (line: number, k: number, v: number): void => {
+    out[horizontal ? line * w + k : k * w + line] = v;
+  };
+  for (let line = 0; line < lines; line++) {
+    hist.fill(0);
+    for (let k = -r; k <= r; k++) hist[Math.round(at(line, k))]++;
+    let median = 0;
+    let cum = 0;
+    for (; median < 256; median++) {
+      cum += hist[median];
+      if (cum > r) break;
+    }
+    let less = cum - hist[median];
+    for (let pos = 0; pos < len; pos++) {
+      put(line, pos, median);
+      if (pos === len - 1) break;
+      const rem = Math.round(at(line, pos - r));
+      const add = Math.round(at(line, pos + r + 1));
+      hist[rem]--;
+      if (rem < median) less--;
+      hist[add]++;
+      if (add < median) less++;
+      while (less > r) {
+        median--;
+        less -= hist[median];
+      }
+      while (less + hist[median] <= r) {
+        less += hist[median];
+        median++;
+      }
+    }
+  }
+  return out;
+}
+
+/** 2D separable median background estimate over the cell. */
+function estimateLocalMedianBackground(
+  image: RGBAImage,
+  box: Box,
+  radius: number,
+): { r: Float32Array; g: Float32Array; b: Float32Array } {
+  const { width, data } = image;
+  const w = box.x1 - box.x0;
+  const h = box.y1 - box.y0;
+  const r0 = new Float32Array(w * h);
+  const g0 = new Float32Array(w * h);
+  const b0 = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) {
+    let idx = ((box.y0 + y) * width + box.x0) * 4;
+    for (let x = 0; x < w; x++, idx += 4) {
+      r0[y * w + x] = data[idx];
+      g0[y * w + x] = data[idx + 1];
+      b0[y * w + x] = data[idx + 2];
+    }
+  }
+  const pass = (channel: Float32Array): Float32Array => {
+    const horiz = medianFilterPass(channel, w, h, radius, true);
+    return medianFilterPass(horiz, w, h, radius, false);
+  };
+  return { r: pass(r0), g: pass(g0), b: pass(b0) };
+}
+
+/**
+ * 2D quadratic background surface fitted on the top/bottom border bands of
+ * the cell (pure background, no text), then extrapolated over the centre.
+ * Handles colored text (whatever the channel polarity) and smooth gradients.
+ */
+function estimatePolyBackground(
+  image: RGBAImage,
+  box: Box,
+): { r: Float32Array; g: Float32Array; b: Float32Array } {
+  const { width, data } = image;
+  const w = box.x1 - box.x0;
+  const h = box.y1 - box.y0;
+  const band = Math.max(2, Math.round(h * 0.2));
+  const size = 6;
+  const ata = Array.from({ length: size }, () => new Float64Array(size));
+  const atb = Array.from({ length: size }, () => new Float64Array(3));
+  const stepX = Math.max(1, Math.round(w / 80));
+  const addSample = (x: number, y: number): void => {
+    const i = ((box.y0 + y) * width + box.x0 + x) * 4;
+    const u = (x / Math.max(1, w - 1)) * 2 - 1;
+    const v = (y / Math.max(1, h - 1)) * 2 - 1;
+    const f = [1, u, v, u * u, v * v, u * v];
+    for (let a = 0; a < size; a++) {
+      for (let b = 0; b < size; b++) ata[a][b] += f[a] * f[b];
+      atb[a][0] += f[a] * data[i];
+      atb[a][1] += f[a] * data[i + 1];
+      atb[a][2] += f[a] * data[i + 2];
+    }
+  };
+  for (let y = 0; y < band && y < h; y++) {
+    for (let x = 0; x < w; x += stepX) addSample(x, y);
+  }
+  for (let y = Math.max(0, h - band); y < h; y++) {
+    for (let x = 0; x < w; x += stepX) addSample(x, y);
+  }
+  // Small ridge for numerical stability.
+  for (let a = 0; a < size; a++) ata[a][a] += 1e-6;
+  // Gaussian elimination with partial pivoting on [ata | atb].
+  const aug = ata.map((row, a) => [...row, atb[a][0], atb[a][1], atb[a][2]]);
+  for (let col = 0; col < size; col++) {
+    let pivot = col;
+    for (let row = col + 1; row < size; row++) {
+      if (Math.abs(aug[row][col]) > Math.abs(aug[pivot][col])) pivot = row;
+    }
+    [aug[col], aug[pivot]] = [aug[pivot], aug[col]];
+    const pv = aug[col][col] || 1e-9;
+    for (let k = col; k < size + 3; k++) aug[col][k] /= pv;
+    for (let row = 0; row < size; row++) {
+      if (row === col) continue;
+      const factor = aug[row][col];
+      if (factor === 0) continue;
+      for (let k = col; k < size + 3; k++) aug[row][k] -= factor * aug[col][k];
+    }
+  }
+  const coeff = [0, 1, 2].map((ch) => aug.map((row) => row[size + ch]));
+  const r = new Float32Array(w * h);
+  const g = new Float32Array(w * h);
+  const b = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) {
+    const v = (y / Math.max(1, h - 1)) * 2 - 1;
+    for (let x = 0; x < w; x++) {
+      const u = (x / Math.max(1, w - 1)) * 2 - 1;
+      const f = [1, u, v, u * u, v * v, u * v];
+      const p = y * w + x;
+      r[p] = f.reduce((s, fa, i) => s + fa * coeff[0][i], 0);
+      g[p] = f.reduce((s, fa, i) => s + fa * coeff[1][i], 0);
+      b[p] = f.reduce((s, fa, i) => s + fa * coeff[2][i], 0);
+    }
+  }
+  return { r, g, b };
+}
+
+/** Morphological-opening background estimate (bright thin text is removed). */
+function estimateLocalOpenBackground(
+  image: RGBAImage,
+  box: Box,
+  radius: number,
+): { r: Float32Array; g: Float32Array; b: Float32Array } {
+  const { width, data } = image;
+  const w = box.x1 - box.x0;
+  const h = box.y1 - box.y0;
+  const r = new Float32Array(w * h);
+  const g = new Float32Array(w * h);
+  const b = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) {
+    let idx = ((box.y0 + y) * width + box.x0) * 4;
+    for (let x = 0; x < w; x++, idx += 4) {
+      r[y * w + x] = data[idx];
+      g[y * w + x] = data[idx + 1];
+      b[y * w + x] = data[idx + 2];
+    }
+  }
+  return {
+    r: openChannel(r, w, h, radius),
+    g: openChannel(g, w, h, radius),
+    b: openChannel(b, w, h, radius),
+  };
+}
+
+/**
+ * Top/bottom background bands per column (excluding the central text zone).
+ * Used to model vertical gradients inside a cell (MotoGP 20 semi-transparent
+ * rows over track/curb scenery).
+ */
+function estimateColumnBackgroundBands(
+  image: RGBAImage,
+  box: Box,
+): { top: Uint8Array; bottom: Uint8Array; topCenter: number; bottomCenter: number } {
+  const { width, data } = image;
+  const cw = box.x1 - box.x0;
+  const ch = box.y1 - box.y0;
+  const band = Math.max(2, Math.min(Math.round(ch * 0.18), Math.floor(ch / 3)));
+  const top = new Uint8Array(cw * 3);
+  const bottom = new Uint8Array(cw * 3);
+  const bufR = new Array<number>(band);
+  const bufG = new Array<number>(band);
+  const bufB = new Array<number>(band);
+  const medianOf = (buf: number[]): number => {
+    const s = [...buf].sort((a, b) => a - b);
+    return s[s.length >> 1] ?? 0;
+  };
+  for (let cx = 0; cx < cw; cx++) {
+    const px = box.x0 + cx;
+    for (let k = 0; k < band; k++) {
+      const iTop = ((box.y0 + k) * width + px) * 4;
+      bufR[k] = data[iTop];
+      bufG[k] = data[iTop + 1];
+      bufB[k] = data[iTop + 2];
+    }
+    top[cx * 3] = medianOf(bufR);
+    top[cx * 3 + 1] = medianOf(bufG);
+    top[cx * 3 + 2] = medianOf(bufB);
+    for (let k = 0; k < band; k++) {
+      const iBot = ((box.y1 - 1 - k) * width + px) * 4;
+      bufR[k] = data[iBot];
+      bufG[k] = data[iBot + 1];
+      bufB[k] = data[iBot + 2];
+    }
+    bottom[cx * 3] = medianOf(bufR);
+    bottom[cx * 3 + 1] = medianOf(bufG);
+    bottom[cx * 3 + 2] = medianOf(bufB);
+  }
+  return {
+    top,
+    bottom,
+    topCenter: (band - 1) / 2,
+    bottomCenter: ch - band + (band - 1) / 2,
+  };
 }
 
 /**
@@ -332,7 +701,14 @@ export function extractCellInk(
   kind: CellKind,
   targetWidth: number,
   targetHeight: number = INPUT_HEIGHT,
+  options?: ExtractInkOptions,
 ): InkCrop {
+  const isolateBadge = kind === 'number' && options?.badgeIsolation !== false;
+  const verticalInterp = !isolateBadge && options?.background === 'verticalInterp';
+  const localOpen = !isolateBadge && options?.background === 'localOpen';
+  const localMedian = !isolateBadge && options?.background === 'localMedian';
+  const edgeInterp = !isolateBadge && options?.background === 'edgeInterp';
+  const polyFit = !isolateBadge && options?.background === 'polyFit';
   const { width, data } = image;
   const cw = box.x1 - box.x0;
   const ch = box.y1 - box.y0;
@@ -347,7 +723,22 @@ export function extractCellInk(
   });
   if (cw <= 0 || ch <= 0) return emptyCrop();
 
-  const colBg = estimateColumnBackgrounds(image, box);
+  const localBg = localOpen
+    ? estimateLocalOpenBackground(image, box, options?.openRadius ?? 4)
+    : localMedian
+      ? estimateLocalMedianBackground(image, box, options?.medianRadius ?? 4)
+      : edgeInterp
+        ? estimateEdgeInterpBackground(image, box)
+        : polyFit
+          ? estimatePolyBackground(image, box)
+          : null;
+  const bands = verticalInterp ? estimateColumnBackgroundBands(image, box) : null;
+  const colBg =
+    localOpen || localMedian || edgeInterp || polyFit
+      ? new Uint8Array(1)
+      : bands
+        ? bands.top
+        : estimateColumnBackgrounds(image, box);
 
   let originX = box.x0;
   let originY = box.y0;
@@ -356,8 +747,8 @@ export function extractCellInk(
   let bgSource: 'columns' | 'badgeBody' = 'columns';
   let body: Uint8Array | null = null;
 
-  if (kind === 'number') {
-    const region = findBadgeRegion(image, box);
+  if (isolateBadge) {
+    const region = findBadgeRegion(image, box, options?.badgeInsetFraction);
     if (!region) return emptyCrop();
     originX = box.x0 + region.x0;
     originY = box.y0 + region.y0;
@@ -371,20 +762,35 @@ export function extractCellInk(
   const ink = new Float32Array(w * h);
   for (let y = 0; y < h; y++) {
     const py = originY + y;
+    const t = bands
+      ? clamp((py - box.y0 - bands.topCenter) / Math.max(1, bands.bottomCenter - bands.topCenter), 0, 1)
+      : 0;
     let idx = (py * width + originX) * 4;
     for (let x = 0; x < w; x++, idx += 4) {
       let br: number;
       let bg: number;
       let bb: number;
-      if (bgSource === 'badgeBody' && body) {
+      if (localBg && bgSource === 'columns') {
+        const p = y * w + x;
+        br = localBg.r[p];
+        bg = localBg.g[p];
+        bb = localBg.b[p];
+      } else if (bgSource === 'badgeBody' && body) {
         br = body[0];
         bg = body[1];
         bb = body[2];
       } else {
         const c = (originX - box.x0 + x) * 3;
-        br = colBg[c];
-        bg = colBg[c + 1];
-        bb = colBg[c + 2];
+        if (bands && t > 0) {
+          const bottom = bands.bottom;
+          br = colBg[c] + (bottom[c] - colBg[c]) * t;
+          bg = colBg[c + 1] + (bottom[c + 1] - colBg[c + 1]) * t;
+          bb = colBg[c + 2] + (bottom[c + 2] - colBg[c + 2]) * t;
+        } else {
+          br = colBg[c];
+          bg = colBg[c + 1];
+          bb = colBg[c + 2];
+        }
       }
       const dr = data[idx] - br;
       const dg = data[idx + 1] - bg;
@@ -393,12 +799,20 @@ export function extractCellInk(
     }
   }
 
+  if (options?.autoContrast) {
+    let max = 0;
+    for (let i = 0; i < ink.length; i++) if (ink[i] > max) max = ink[i];
+    if (max > 0.02 && max < 0.3) {
+      const gain = Math.min(6, 0.85 / max);
+      for (let i = 0; i < ink.length; i++) ink[i] = Math.min(1, ink[i] * gain);
+    }
+  }
+
   // Badge digits live inside the already-inset body region: no vertical
   // fraction margin (it would clip the digits), only the 2px border guard.
-  const normalized =
-    kind === 'number'
-      ? normalizeInkCanvas(ink, w, h, targetWidth, targetHeight, 0)
-      : normalizeInkCanvas(ink, w, h, targetWidth, targetHeight);
+  const normalized = isolateBadge
+    ? normalizeInkCanvas(ink, w, h, targetWidth, targetHeight, 0)
+    : normalizeInkCanvas(ink, w, h, targetWidth, targetHeight, options?.borderYFraction);
   if (!normalized.bbox) return emptyCrop();
   const tightBox: Box = {
     x0: originX + normalized.bbox.x0,

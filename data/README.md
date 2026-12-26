@@ -21,8 +21,8 @@ data/
 | Dossier | Quoi déposer | Ce que j'en fais |
 |---|---|---|
 | `crops/motogp24/` | captures MotoGP 24 recadrées (déjà 11 captures) | golden set réel + fine-tune |
-| `crops/motogp20/` | captures MotoGP 20 **recadrées** (même cadrage) | vérité terrain lue à l'écran, éval dédiée hors MotoGP 24, fine-tune si utile |
-| `crops/fullscreen/` | captures **plein écran** non recadrées | test de robustesse (doit ne rien inventer) ; pas dans le golden set |
+| `crops/motogp20/` | captures MotoGP 20 **recadrées** (même cadrage) | vérité terrain lue à l'écran dans `data/annotations/motogp20/`, éval dédiée + fine-tune |
+| `crops/fullscreen/` | captures **plein écran** non recadrées | refus propre vérifié (`not_cropped_scoreboard`) ; pas dans le golden set |
 | `inbox/` | dépôt en vrac, non suivi | je trie vers le bon dossier |
 
 **Pas besoin de saisir les résultats à la main** : je lis l'écran pour créer les annotations
@@ -78,5 +78,6 @@ Exemple visuel : l’image d’exemple sur le site (`/samples/guide.png`) ou la 
 ## 4. Annotations
 
 La vérité terrain locale est dans `data/annotations/` (ignorée par git, voir
-`data/annotations/README.md`) : `real/` pour MotoGP 24, `motogp20/` à créer quand les
-captures MotoGP 20 arriveront.
+`data/annotations/README.md`) : `real/` pour MotoGP 24 et `motogp20/` pour MotoGP 20.
+Les captures plein écran de `data/crops/fullscreen/` servent uniquement à vérifier que le
+pipeline les refuse proprement (aucune ligne inventée).

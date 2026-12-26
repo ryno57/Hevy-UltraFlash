@@ -112,6 +112,8 @@ export interface DetectionThresholds {
 
 export type PipelineOptions = {
   session?: Session;
+  /** Force a layout family; 'auto' (default) tries MotoGP 20 then MotoGP 24. */
+  game?: 'auto' | GameKind;
   /** Override layout profile constants (mostly for tests / re-calibration). */
   profile?: Partial<LayoutProfile>;
   thresholds?: Partial<DetectionThresholds>;
@@ -143,9 +145,13 @@ export interface RowGeometry extends RowBand {
   cells: Record<CellKind, Box>;
 }
 
+export type GameKind = 'motogp24' | 'motogp20';
+
 export interface LayoutResult {
   ok: boolean;
   warnings: string[];
+  /** Layout family that matched the image. */
+  game?: GameKind;
   rows: RowGeometry[];
   rowPitch: number;
   scale: number;
