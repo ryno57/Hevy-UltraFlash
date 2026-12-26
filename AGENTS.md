@@ -6,23 +6,24 @@
 
 - **Hevy** = l'IA / le produit / l'application web.
 - **UltraFlash** = la famille de modèles actuelle (rapide, légère : 2 CRNN, ~1,8 Mo).
-- Version courante : **Build 1.1.4** (`package.json`, `apps/web/src/lib/brand.ts`, `CHANGELOG.md`). Modèle livré : **UltraFlash 1.0.0** (`manifest.json.modelVersion`), poids inchangés depuis le Build 1.0.0.
+- Version courante : **Build 1.2.0** (`package.json`, `apps/web/src/lib/brand.ts`, `CHANGELOG.md`). Modèle livré : **UltraFlash 1.2.0** (`manifest.json.modelVersion`) — `numeric` fine-tuné sur le réel (Build 1.2.0), `names` toujours synthétique v1.0.0 (poids du Build 1.0.0).
 - Interface en **français**, code/identifiants/commentaires en **anglais** (les docs sont en français).
 
 ## État actuel (à tenir à jour)
 
 - Pipeline complet fonctionnel : upload/collage → layout → encre → OCR (ONNX Web Worker) → parsing/validation → revue → JSON/CSV.
-- Modèles `UltraFlash v1.0.0` entraînés **uniquement sur du synthétique** (voir `training/README.md`).
-- **Test réel Build 1.0.1→1.1.2** : 5 captures MotoGP 24 (Japon + Thaïlande, quali/course, 60 lignes, vérité dans `data/annotations/real/` — ignorée par git). Après calibration des seuils (Build 1.1.2) : positions 100 %, résultat 100 %, meilleur tour 98,3 % (+1 signalé), numéros 100 % → **59/60 (98,3 %) lignes cœur exactes**, **0 erreur silencieuse** sur positions/chronos/numéros. Pilote optionnel : 85 % exact (9 écarts `Y`↔`V`, `▲`→`4`), non bloquants, sans impact pour le site qui résout par le numéro.
+- Modèle `numeric` UltraFlash v1.2.0 : pré-entraîné sur synthétique puis **fine-tuné sur 11 captures réelles** (499 crops, 35 % de réel, 1200 steps, `trainedOn: "synthetic-v1+real-v1"`, `realValExact 0.998`) ; modèle `names` toujours synthétique v1.0.0 (optionnel). Voir `training/README.md`.
+- **Golden set réel** : 11 captures MotoGP 24 (Japon, Thaïlande, USA, Portugal, Tchéquie), **126 lignes**, vérité dans `data/annotations/real/` (ignorée par git), `data/captures.txt` à jour (`check-data` OK).
+- **Test réel Build 1.2.0 (après fine-tune)** : positions 100 %, numéros 100 %, résultat 100 %, meilleur tour 100 % → **126/126 (100 %) lignes cœur exactes**, **0 erreur silencieuse**, **0 revue critique**. Avant fine-tune (modèle 1.0.0) : 124/126 (2 meilleurs tours douteux). Pilote optionnel : 85,7 % (18 écarts `Y`/`V`, `▲`→`4`, casse), non bloquants. ⚠️ Fine-tune final in-sample : un holdout 8 captures → 3 captures n'a pas corrigé les 2 crops difficiles (exact 98,6 % → 98,6 %, CER 2,18 % → 2,02 %). À reconfirmer sur de nouvelles captures/circuits.
 - **Calibration (Build 1.1.2)** : seuils par champ — `posConfidence 0.65`, `numberConfidence 0.60`, `resultConfidence 0.80`, `bestLapConfidence 0.80`, `nameConfidence 0.75`. Calés sur les 5 captures réelles + 6 fixtures synthétiques (in-sample : à reconfirmer sur d'autres captures). Tous > 0,5 pour que les réparations grammaire (confiance ≤ 0,5) restent toujours signalées.
 - **Décodage contraint (Build 1.1.0)** : les colonnes numériques ont une grammaire de format (`grammar.ts`) ; seule une sortie gloutonne invalide est réparée par Viterbi contraint, et sa confiance conservatrice la maintient toujours `low_confidence` (ex. réel : `0:356` → `0:35.66`, toujours signalé).
 - **Cohérence (Build 1.1.1)** : valeurs invraisemblables, best lap contradictoire/aberrant, écart > temps total, écarts non monotones (attribution spike/drop) et positions non croissantes rétrogradés en `low_confidence` (valeur retirée, `raw` conservé) — aucun nouveau signalement sur les captures réelles.
-- **TTA adaptative (Build 1.1.3)** : seules les cellules numériques borderline (confiance entre `0,5 × seuil` et `seuil + 0,10`) reçoivent un batch de 2 passes décalées ±2 px ; accord unanime → moyenne des confiances, désaccord → moyenne × (voix/total)² (< 0,60) donc signalé ; variante vide ignorée ; aucun appel supplémentaire sinon. Ex. réel : badge `86` 0,628 → 0,876.
+- **TTA adaptative (Build 1.1.3/1.2.0)** : seules les cellules numériques borderline (confiance entre `0,4 × seuil` et `seuil + 0,10`) reçoivent un batch de 2 passes décalées ±2 px ; accord unanime → **médiane** des confiances, désaccord → moyenne × (voix/total)² (< 0,60) donc signalé ; variante vide ignorée ; aucun appel supplémentaire sinon. Ex. réel : `usaGP_quali` P1 meilleur tour 0,389 → 0,977 (passes à 0,977/0,980).
 - **Garde-fou qualité (Build 1.1.4)** : avant l'OCR, `rowPitch < 36 px` → `low_resolution` et gradient moyen par pixel d'encre `< 0,38` → `blurry` (non bloquant, conseil UI). Les 5 captures réelles + 6 fixtures passent (`rowPitch` 48–89,5, `sharpness` 0,472–0,665) ; demi-résolution / flou 2–3 px détectés.
 - **Flux produit** : l'IA **propose** (champs critiques + pilote indicatif), l'humain **retouche quelques secondes** avant sauvegarde dans le site. Le principal gain attendu est la saisie des chronos/écarts (sinon ~20 min à la main).
 - Les exemples et le guide de cadrage du site sont des images **synthétiques** temporaires (`apps/web/public/samples/`) ; les captures réelles sont dans `data/crops/motogp24/` (ignorées par git).
 - Les données réelles sont ignorées par git (voir `.gitignore`) : ne jamais committer d'images de captures ni de résultats personnels.
-- Blocs d'amélioration sans réentraînement (série Build 1.1.x) : 1.1.0 = décodage contraint par grammaire ; 1.1.1 = cohérence inter-champs/inter-lignes ; 1.1.2 = calibration des seuils par champ ; 1.1.3 = TTA adaptative ; 1.1.4 = garde-fou qualité d'entrée ; prochain bloc = réalisme synthétique (glyphes réels, écart ≈ bestLap − pole) ; puis fine-tune du **modèle numérique en priorité** (chronos, gaps, badges) dès que le golden set réel est élargi. Le modèle de noms reste secondaire (optionnel).
+- Blocs d'amélioration sans réentraînement (série Build 1.1.x) terminés : 1.1.0 grammaire → 1.1.1 cohérence → 1.1.2 calibration → 1.1.3 TTA adaptative → 1.1.4 garde-fou qualité. **Build 1.2.0** : golden set 11 captures + outillage fine-tune + `numeric` fine-tuné sur le réel + TTA ajustée. Prochaines pistes : nouvelles captures pour confirmer la généralisation (hors in-sample), fine-tune optionnel de `names` (pilote reste optionnel), réalisme synthétique (écart ≈ bestLap − pole en qualifs, réutilisation des crops réels).
 
 ## Carte des fichiers (où chercher quoi)
 
@@ -44,6 +45,8 @@
 | Modifier les labels/hints de l'UI | `apps/web/src/lib/hints.ts`, `apps/web/src/lib/edits.ts`, `components/ScoreCell.tsx` |
 | Modifier le décodage CTC / manifeste | `packages/ocr/src/ctc.ts`, `packages/ocr/src/onnx.ts` (+ tests `ctc.test.ts`) |
 | Générer des données / entraîner | `training/` (voir tableau ci-dessous et `training/README.md`) |
+| Exporter les crops réels pour le fine-tune | `tools/export-real-crops.ts` (`npm run export-real`) → `training/.cache/real-<task>.{json,bin}` |
+| Fine-tune sur réel (dataset, mélange, validation) | `training/train.py` (`--init`, `--real-meta`, `--real-ratio`, `--real-val`, `--trained-on`), `training/real_dataset.py` |
 | Évaluer / débugger une image en CLI | `tools/eval.ts`, `tools/run-image.ts`, `tools/node-io.ts` |
 | Vérifier le manifeste de captures | `tools/check-captures.ts` ; spec dans `data/README.md` |
 | Modèles livrés | `apps/web/public/models/` (`manifest.json`, `ultraflash-numeric.onnx`, `ultraflash-names.onnx`) |
@@ -87,7 +90,7 @@ data/                     Zone de dépôt des vraies captures (images ignorées 
 
 - **Jamais de chiffre inventé** : si la confiance est sous le seuil ou le format invalide, `status` n'est pas `ok` et `ms`/`value` restent `null` ; l'UI le signale dans `review.fields`. Le site ne doit **jamais** utiliser une valeur dont `status !== 'ok'`. Ne pas contourner.
 - **Réparation grammaire** : le décodage contraint ne s'active que si la sortie gloutonne est invalide ; sa `confidence` (probabilité minimale des classes choisies sur toutes les frames) est ≤ 0,5 dès qu'il s'écarte de l'argmax, donc toujours sous les seuils par défaut (minimum 0,60) → `low_confidence`, jamais `ok`. Le `raw` réparé aide la retouche, il n'est pas une valeur fiable. Ne jamais descendre un seuil ≤ 0,5.
-- **TTA adaptative** : déclenchée uniquement sur une cellule numérique borderline (`0,5 × seuil ≤ confiance < seuil + 0,10`), jamais sur le pilote, un texte vide ou une confiance trop basse ; 2 passes décalées ±2 px dans un même batch ; accord unanime → moyenne des confiances (peut lever un doute) ; désaccord → moyenne × (voix/total)², toujours < 0,60 donc signalé ; variantes vides ignorées. Aucun appel OCR supplémentaire si aucune cellule n'est borderline.
+- **TTA adaptative** : déclenchée uniquement sur une cellule numérique borderline (`0,4 × seuil ≤ confiance < seuil + 0,10`), jamais sur le pilote, un texte vide ou une confiance trop basse ; 2 passes décalées ±2 px dans un même batch ; accord unanime → médiane des confiances (tolère une passe basse isolée) ; désaccord → moyenne × (voix/total)², toujours < 0,60 donc signalé ; variantes vides ignorées. Aucun appel OCR supplémentaire si aucune cellule n'est borderline.
 - **Garde-fou qualité** : avant l'OCR, `rowPitch < 36 px` → `low_resolution`, gradient central moyen par pixel d'encre `< 0,38` → `blurry` (`MIN_ROW_PITCH_PX`, `MIN_SHARPNESS` dans `quality.ts`). Non bloquant : conseil UI uniquement, jamais un critère d'acceptation d'une valeur. Les captures réelles/fixtures passent toutes.
 - **Pilote = optionnel / indicatif** : `driver` reste dans le JSON (valeur, `raw`, confiance, `status`, `match`) mais ses doutes **ne sont pas** dans `review.fields` et ne bloquent jamais l'export. Le site retrouve le nom officiel via le **numéro** dans sa base ; le texte du pilote sert de bonus / départage (ex. deux pilotes avec le badge `4` : Tondisex et Latola).
 - **Validité métier** : `review.fields` ne contient que les champs critiques (`pos`, `number`, `result`, `bestLap`). `review.needed === false` = tous les champs critiques sûrs et cohérents ; le pilote peut malgré tout être imparfait.
@@ -108,6 +111,8 @@ npm run dev / build / preview
 npm test                  # 77 tests (Vitest)
 npm run typecheck
 npm run eval              # fixtures/synthetic ; affiche aussi « Core rows exact » (pilote ignoré)
+npm run eval -- --dataset data/annotations/real --verbose   # golden set réel (11 captures / 126 lignes)
+npm run export-real -- --task numeric --out training/.cache/real-numeric-all
 npm run run-image -- <image> --session race --debug
 npm run check-data        # valide data/captures.txt
 npm run copy-ort

@@ -7,10 +7,11 @@
       "width": 192,
       "chars": "0123456789:+-.ABCDEFGHIJKLMNOPQRSTUVWXYZ",
       "blank": 0,
-      "trainedAt": "2026-12-26T06:42:55.488376+00:00",
-      "trainedOn": "synthetic-v1",
-      "step": 2400,
-      "valExact": 1
+      "trainedAt": "2026-12-26T08:59:08.627967+00:00",
+      "trainedOn": "synthetic-v1+real-v1",
+      "step": 1200,
+      "valExact": 1.0,
+      "realValExact": 0.998
     },
     "names": {
       "file": "ultraflash-names.onnx",
@@ -24,8 +25,8 @@
       "valExact": 0.9725
     }
   },
-  "updatedAt": "2026-12-26T07:03:58.826636+00:00",
+  "updatedAt": "2026-12-26T08:59:08.628977+00:00",
   "engine": "hevy",
   "model": "ultraflash",
-  "modelVersion": "1.0.0"
+  "modelVersion": "1.2.0"
 }

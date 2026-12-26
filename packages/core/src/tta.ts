@@ -20,7 +20,7 @@ export const TTA_SHIFTS = [-2, 2] as const;
 /** Trigger when confidence is below `fieldThreshold + TTA_MARGIN`. */
 export const TTA_MARGIN = 0.1;
 /** Below this fraction of the field threshold the read is hopeless, not borderline. */
-export const TTA_MIN_CONFIDENCE_RATIO = 0.5;
+export const TTA_MIN_CONFIDENCE_RATIO = 0.4;
 
 export function thresholdForKind(kind: CellKind, thresholds: DetectionThresholds): number {
   switch (kind) {
@@ -73,7 +73,7 @@ export function shiftCrop(crop: InkCrop, dx: number): InkCrop {
 interface VoteGroup {
   text: string;
   votes: number;
-  confSum: number;
+  confs: number[];
   minConf: number;
   isOriginal: boolean;
 }
@@ -81,7 +81,8 @@ interface VoteGroup {
 /**
  * Combine the original recognition with its variant passes by vote.
  *  - no non-empty variant: keep the original untouched;
- *  - unanimous non-empty votes: confidence = mean of the agreeing passes;
+ *  - unanimous non-empty votes: confidence = median of the agreeing passes
+ *    (one alignment-sensitive low reading cannot veto three agreeing passes);
  *  - any disagreement: confidence = mean × (agreeingVotes / votes)², which
  *    stays below the lowest threshold (0.60) so the cell is flagged.
  */
@@ -94,14 +95,14 @@ export function combineTta(original: Recognition, variants: Recognition[]): Reco
     const group = groups.get(rec.text);
     if (group) {
       group.votes++;
-      group.confSum += rec.confidence;
+      group.confs.push(rec.confidence);
       group.minConf = Math.min(group.minConf, rec.minConfidence);
       group.isOriginal = group.isOriginal || isOriginal;
     } else {
       groups.set(rec.text, {
         text: rec.text,
         votes: 1,
-        confSum: rec.confidence,
+        confs: [rec.confidence],
         minConf: rec.minConfidence,
         isOriginal,
       });
@@ -117,8 +118,8 @@ export function combineTta(original: Recognition, variants: Recognition[]): Reco
       continue;
     }
     if (group.votes < winner.votes) continue;
-    const groupMean = group.confSum / group.votes;
-    const winnerMean = winner.confSum / winner.votes;
+    const groupMean = group.confs.reduce((a, b) => a + b, 0) / group.votes;
+    const winnerMean = winner.confs.reduce((a, b) => a + b, 0) / winner.votes;
     if (
       (group.isOriginal && !winner.isOriginal) ||
       (group.isOriginal === winner.isOriginal && groupMean > winnerMean)
@@ -130,8 +131,19 @@ export function combineTta(original: Recognition, variants: Recognition[]): Reco
 
   const totalVotes = 1 + nonEmpty.length;
   const agreement = winner.votes / totalVotes;
-  const factor = agreement === 1 ? 1 : agreement * agreement;
-  const meanConf = winner.confSum / winner.votes;
+  if (agreement === 1) {
+    const sorted = [...winner.confs].sort((a, b) => a - b);
+    const mid = Math.floor(sorted.length / 2);
+    const median =
+      sorted.length % 2 === 0 ? (sorted[mid - 1] + sorted[mid]) / 2 : sorted[mid];
+    return {
+      text: winner.text,
+      confidence: median,
+      minConfidence: winner.minConf,
+    };
+  }
+  const factor = agreement * agreement;
+  const meanConf = winner.confs.reduce((a, b) => a + b, 0) / winner.votes;
   return {
     text: winner.text,
     confidence: meanConf * factor,

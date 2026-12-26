@@ -9,7 +9,7 @@ Dépose une capture **déjà recadrée** (colonne position → meilleur tour) : 
 - **Prudent par design** : un chiffre douteux n'est jamais inventé — il passe en `low_confidence` et apparaît dans la liste des points à vérifier.
 - **Hébergement statique** : prévu pour Vercel Hobby (aucune fonction serverless, aucun coût de calcul).
 
-> **Build 1.1.4** : toute la chaîne est fonctionnelle et testée, y compris sur **5 vraies captures MotoGP 24** (Japon + Thaïlande). Les modèles livrés sont **UltraFlash v1.0.0**, entraînés pour l'instant sur des **tableaux synthétiques** ; le test réel a servi à corriger l'extraction d'encre, la géométrie, le décodage (grammaire de format), la cohérence inter-champs, la calibration des seuils, la TTA adaptative et le garde-fou qualité, pas encore à réentraîner les réseaux. **Le pilote est optionnel/indicatif** : ton site résout le nom officiel via le numéro ; les champs critiques sont position, numéro, résultat/écart et meilleur tour.
+> **Build 1.2.0** : toute la chaîne est fonctionnelle et testée sur **11 vraies captures MotoGP 24** (Japon, Thaïlande, USA, Portugal, Tchéquie — 126 lignes). Le modèle **`numeric` UltraFlash v1.2.0** est pré-entraîné sur tableaux synthétiques puis **fine-tuné sur ces captures réelles** ; le modèle `names` reste synthétique v1.0.0 (optionnel). **Ton site résout le nom officiel via le numéro** ; les champs critiques sont position, numéro, résultat/écart et meilleur tour. ⚠️ Fine-tune réel **in-sample** : la tenue hors captures vues reste à confirmer avec de nouvelles captures/circuits.
 
 ---
 
@@ -31,7 +31,8 @@ npm run dev        # http://localhost:5173
 | `npm run dev` / `build` / `preview` | Développement, build statique (`apps/web/dist`), prévisualisation |
 | `npm test` | Tests unitaires (parseurs, CTC, layout/encre sur fixtures, orchestration) |
 | `npm run typecheck` | TypeScript strict |
-| `npm run eval` | Évalue les modèles sur `fixtures/synthetic` (ou `--dataset <dossier>`) |
+| `npm run eval` | Évalue les modèles sur `fixtures/synthetic` (ou `--dataset <dossier>`, ex. `data/annotations/real`) |
+| `npm run export-real` | Exporte les crops normalisés + labels réels pour le fine-tune (`training/.cache/real-<task>.{json,bin}`) |
 | `npm run check-data` | Vérifie `data/captures.txt` (fichiers, dimensions, URLs, sessions) |
 | `npm run run-image -- <image.png> --session race --debug` | Passe une image seule et affiche le JSON |
 | `npm run copy-ort` | Copie manuelle du runtime ONNX Runtime Web |
@@ -110,7 +111,7 @@ CHANGELOG.md              historique des Builds
 | `numeric` | 4 conv + pool → BiGRU(96) → FC(41) | 213 785 | `1×32×192` | `ultraflash-numeric.onnx` | 839 Ko |
 | `names` | 4 conv + pool → BiGRU(96) → FC(209) | 246 209 | `1×32×320` | `ultraflash-names.onnx` | 966 Ko |
 
-Entraînement **100 % synthétique** (crops rendus couleur → même transformation d'encre que le TS → flou/JPEG/échelle/bruit/couleurs/polices). Le manifeste (`apps/web/public/models/manifest.json`) embarque engine/modèle/version, les charsets et les dimensions d'entrée.
+Pré-entraînement synthétique (crops rendus couleur → même transformation d'encre que le TS → flou/JPEG/échelle/bruit/couleurs/polices). Depuis le **Build 1.2.0**, `numeric` est **fine-tuné sur les crops réels** (mélange 65/35 synthétique/réel, 1200 steps depuis le checkpoint synthétique ; `trainedOn: "synthetic-v1+real-v1"`, `realValExact: 0.998`). `names` reste synthétique v1.0.0. Le manifeste (`apps/web/public/models/manifest.json`) embarque engine/modèle/version, les charsets et les dimensions d'entrée.
 
 #### Résultats synthétiques (6 fixtures commitées, 62 lignes)
 
@@ -128,25 +129,26 @@ Pipeline complet, `npm run eval` (fixtures reproductibles, seuils par champ du B
 - Aucune erreur acceptée sur les champs critiques ; seule erreur : un pseudo optionnel, non bloquant.
 - Robustesse testée en synthétique (JPEG q55, redimensionnement 85 %) : aucune erreur acceptée, un peu plus d'abstentions.
 
-#### Test sur vraies captures (5 captures MotoGP 24, 60 lignes)
+#### Test sur vraies captures (11 captures MotoGP 24, 126 lignes)
 
-Captures : Japon (quali + course) et Thaïlande (quali en 2 crops complémentaires + course), vérité locale dans `data/annotations/real/` (ignorée par git). Après les correctifs d'encre/géométrie (Build 1.0.1), le décodage contraint (1.1.0), la cohérence (1.1.1) et la calibration des seuils par champ (1.1.2), **sans réentraînement** :
+Captures : Japon, Thaïlande, USA/Indianapolis, Portugal/Portimao et Tchéquie/Brno (quali + course), vérité locale dans `data/annotations/real/` (ignorée par git), manifeste `data/captures.txt` validé par `check-data`. **Golden set réel in-sample** pour le fine-tune du Build 1.2.0 :
 
 | Champ | Rôle | Exact | Abstention / revue | Fausse acceptation |
 |---|---|---|---|---|
 | Position | critique | 100 % | 0 % | 0 |
 | Numéro de badge | critique | 100 % | 0 % | 0 |
 | Résultat / écart / statut | critique | 100 % | 0 % | 0 |
-| Meilleur tour | critique | 98,3 % | 1,7 % (1 chrono douteux signalé) | 0 |
-| Pilote | **optionnel / indicatif** | 85,0 % | — (jamais bloquant) | 9 |
+| Meilleur tour | critique | 100 % | 0 % | 0 |
+| Pilote | **optionnel / indicatif** | 85,7 % | — (jamais bloquant) | 18 |
 
-- **59 / 60 (98,3 %) lignes « cœur » exactes** : les 5 badges auparavant signalés à confiance faible (0,628–0,777) sont acceptés et justes depuis le seuil numéro à 0,60. **1 ligne reste à revoir** (le chrono douteux). Latence pipeline ~150–200 ms en Node sur ce PC.
-- **Zéro erreur silencieuse** sur positions, chronos, écarts et numéros. Depuis le Build 1.1.0 (décodage contraint par grammaire), le seul chrono illisible (`0:356`) est « réparé » en `0:35.66`, format valide mais confiance 0,006 → toujours marqué `low_confidence` et à corriger par l'humain ; jamais auto-accepté.
-- **Calibration in-sample** : les seuils sont calés sur ces 5 captures + les 6 fixtures ; à reconfirmer sur d'autres captures/circuits.
-- **TTA adaptative (Build 1.1.3)** : sur `JapaneGP_race.png` ligne 6, le badge `86` lu à 0,628 voit ses deux passes décalées ±2 px confirmer `86` à ~1,00 → confiance 0,876, accepté (et juste). Aucune autre cellule borderline sur les 5 captures ; latence quasiment inchangée (seul un batch supplémentaire est lancé si une cellule est limite, avec désaccord → signalé).
-- Les 9 écarts de pilotes sont `Duży DYM` lu `DVM`/`DVYM` (4×), `ZORREEZY` lu `ZORREEZV` (1×) et le symbole `▲` lu `4` (4×). Ils **ne bloquent plus la revue** : ton site résout le nom par le numéro, le texte du pilote sert de bonus/départage.
-- Les pages officielles Lote League divergent parfois de l'écran (Venn/INUX/Zorreezy au Japon) : la vérité d'entraînement suit la capture, pas la page. De même, un numéro n'est pas unique (deux pilotes en `#4` en Thaïlande).
-- **Prochaine étape** : réalisme synthétique avec la police réelle et `écart = bestLap − pole` en qualifs (série Build 1.1.x), puis fine-tune du **modèle numérique** dès que le golden set réel est élargi (plus de captures, autres circuits).
+- **126 / 126 (100 %) lignes « cœur » exactes**, **0 erreur silencieuse**, **0 point critique à revoir**. Latence pipeline ~150–300 ms en Node sur ce PC.
+- **Avant fine-tune** (modèle 1.0.0, même pipeline) : 124/126 — 2 meilleurs tours douteux (`usaGP_quali` P1, `thaiGP_quali1` P12). Après fine-tune, les deux lectures sont justes ; `usaGP_quali` P1 est rattrapé par la TTA adaptative (0,389 → 0,977 grâce aux passes ±2 px).
+- **Zéro erreur silencieuse** sur positions, chronos, écarts et numéros. Le décodage contraint par grammaire (1.1.0) ne peut jamais accepter une réparation (confiance ≤ 0,5, toujours sous les seuils).
+- ⚠️ **Fine-tune in-sample** : le modèle final a vu ces 11 captures. Un essai 8 captures d'entraînement / 3 de validation (USA quali, Thaïlande quali 1, Tchéquie course) donne 98,59 % → 98,59 % (CER 2,18 % → 2,02 %) : les 2 crops difficiles ne sont corrigés qu'une fois vus. La généralisation à de nouveaux circuits/captures reste à confirmer.
+- **TTA adaptative** : batches de 2 passes ±2 px uniquement pour les cellules borderline (`0,4 × seuil ≤ confiance < seuil + 0,10`) ; accord unanime → médiane, désaccord → pénalité `(voix/total)²` sous 0,60 donc signalé.
+- Les 18 écarts de pilotes sont des détails de casse/accents ou symboles (`Duży DYM` → `DVM`/`DVYM`, `ZORREEZY` → `ZORREEZV`, `▲` → `4`, `creusator` → `Creusator`) : **non bloquants**, le site résout le nom par le numéro.
+- Les pages officielles Lote League divergent parfois de l'écran (Japon : badges 1/21/86 vs 30/78/89 ; USA : Zorreezy 86 vs 89 ; Portugal : badge 2 partagé vs 54 ; Tchéquie : P7 27 vs 31) : la vérité suit la capture. De même, un numéro n'est pas unique (deux pilotes en `#4`/`#2`).
+- **Prochaine étape** : de nouvelles captures (autres circuits/sessions) pour mesurer la généralisation hors in-sample, éventuellement fine-tune de `names` (optionnel), réalisme synthétique (`écart = bestLap − pole` en qualifs).
 
 ---
 
@@ -186,11 +188,11 @@ Limites Vercel Hobby : usage **personnel non commercial**, 100 Go de transfert/m
 
 ## Limites connues / feuille de route
 
-- **Modèles synthétiques** : la vraie police MotoGP, les vrais badges et la compression des captures n'ont pas encore été vus. Les seuils par champ sont calibrés sur un petit golden set (5 captures + 6 fixtures) : à reconfirmer sur d'autres captures/circuits.
+- **`numeric` fine-tuné sur réel (Build 1.2.0)** : 11 captures / 126 lignes / 499 crops réels (in-sample) ; `names` toujours synthétique v1.0.0 (optionnel). Les seuils par champ sont calibrés sur ce petit golden set + les 6 fixtures : à reconfirmer sur d'autres captures/circuits.
 - **Cadrage volontairement manuel** : un guide et un exemple sont fournis ; une capture non recadrée ou trop serrée déclenche « Tableau non détecté » plutôt qu'un résultat faux.
 - **Lignes partielles** : une ligne coupée en haut/bas est ignorée (détection basée sur les badges) ; inclure toutes les lignes dans le crop.
 - **Hors périmètre** : drapeaux, écuries, panneau pilote (éliminés par le cadrage), inférence de session (métadonnée optionnelle), emojis/glyphes non latins (seuls `♥` et `▲` sont couverts).
-- **Prochaines étapes** : plus de captures réelles, réalisme synthétique (glyphes réels, `écart ≈ bestLap − pole` en qualifs), fine-tune du modèle numérique, TTA/garde-fou qualité d'entrée, éventuellement détection auto du crop et API/CLI Node.
+- **Prochaines étapes** : nouvelles captures réelles hors in-sample (autres circuits/sessions), fine-tune optionnel de `names`, réalisme synthétique (`écart ≈ bestLap − pole` en qualifs), éventuellement détection auto du crop et API/CLI Node.
 
 ---
 
@@ -202,6 +204,7 @@ Limites Vercel Hobby : usage **personnel non commercial**, 100 Go de transfert/m
 - **Confidentialité** : aucune télémétrie, aucun appel réseau hors chargement des fichiers statiques du site.
 - **Seuils par champ (Build 1.1.2)** : `DEFAULT_THRESHOLDS` — badges 0,60 · positions 0,65 · résultat 0,80 · meilleur tour 0,80 · noms 0,75. Calés sur les 5 captures réelles + 6 fixtures (in-sample). Tous > 0,5 (plafond de confiance d'une réparation grammaire).
 - **Garde-fou qualité (Build 1.1.4)** : avant l'OCR, `rowPitch < 36 px` → `low_resolution` et gradient moyen par pixel d'encre `< 0,38` → `blurry` (`PipelineResult.quality`). Non bloquant : simple conseil affiché dans l'aperçu avec les avertissements de cadrage traduits en français. Les 5 captures réelles + 6 fixtures passent (`rowPitch` 48–89,5 px, netteté 0,472–0,665) ; demi-résolution et flou 2–3 px sont détectés.
-- **TTA adaptative (Build 1.1.3)** : seules les cellules numériques borderline (`0,5 × seuil ≤ confiance < seuil + 0,10`) reçoivent un batch de 2 passes décalées ±2 px ; accord unanime → moyenne des confiances, désaccord → moyenne × (voix/total)² (< 0,60) donc signalé ; variante vide ignorée. Aucun appel OCR supplémentaire si aucune cellule n'est limite.
+- **TTA adaptative (Build 1.1.3, ajustée 1.2.0)** : seules les cellules numériques borderline (`0,4 × seuil ≤ confiance < seuil + 0,10`) reçoivent un batch de 2 passes décalées ±2 px ; accord unanime → **médiane** des confiances (une passe basse isolée ne veto plus), désaccord → moyenne × (voix/total)² (< 0,60) donc signalé ; variante vide ignorée. Aucun appel OCR supplémentaire si aucune cellule n'est limite.
+- **Fine-tune réel (Build 1.2.0)** : `npm run export-real` extrait les crops normalisés + labels (`.json` + `.bin`) ; `training/train.py --init <best.pt> --real-meta ... --real-ratio 0.35 --real-val ...` mélange synthétique et réel et sélectionne sur `(exact réel, exact synthétique)`. Détail et limites in-sample dans `training/README.md`.
 - **Cohérence (Build 1.1.1)** : une cellule incohérente (valeur invraisemblable, best lap > temps de course, best lap aberrant vs la médiane du crop, écart > temps total, écarts non monotones avec attribution spike/drop, position non croissante) est **rétrogradée** `low_confidence` — valeur/`ms` retirés, `raw` conservé, raison dans `review.fields` — jamais réécrite. Un pic d'écart isolé ne fait pas tomber ses voisins corrects. La relation `écart ≈ bestLap − pole` en qualifs (vraie sur les captures MotoGP 24) n'est pas encore exploitée : le générateur synthétique ne la modélise pas.
 - **Tests** : `parse.test.ts`, `grammar.test.ts` (grammaires de format par colonne), `layout.test.ts` (géométrie + encre sur 6 fixtures), `pipeline.test.ts` (orchestration, abstention, layout inconnu, seuils par champ, plancher > 0,5, TTA de bout en bout), `validate.test.ts` (pole vide en qualifs, non-cascade des positions, `fastestVisible`, pilote non bloquant, score cœur, éval, règles de cohérence), `tta.test.ts` (déclenchement, décalage, vote, désaccord), `quality.test.ts` (netteté, image nette, demi-résolution, flou), `ctc.test.ts` (glouton + décodage contraint par grammaire) — **77 tests**.

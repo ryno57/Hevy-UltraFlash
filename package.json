@@ -1,6 +1,6 @@
 {
   "name": "hevy-ultraflash",
-  "version": "1.1.4",
+  "version": "1.2.0",
   "private": true,
   "type": "module",
   "description": "Ultra-light on-device OCR for racing game result screenshots (MotoGP 20 / 24).",
@@ -17,6 +17,7 @@
     "copy-ort": "node tools/copy-ort.mjs",
     "run-image": "tsx tools/run-image.ts",
     "eval": "tsx tools/eval.ts",
+    "export-real": "tsx tools/export-real-crops.ts",
     "check-data": "tsx tools/check-captures.ts"
   },
   "devDependencies": {

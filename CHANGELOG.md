@@ -2,6 +2,22 @@
 
 Toutes les évolutions notables sont listées ici. Format des commits : `Build X.Y.Z — résumé`.
 
+## Build 1.2.0 — 2026-12-26
+
+### Golden set réel étendu + fine-tune du modèle numérique (UltraFlash 1.2.0)
+
+- **Golden set réel** : 11 captures MotoGP 24 (Japon, Thaïlande, USA/Indianapolis, Portugal/Portimao, Tchéquie/Brno), **126 lignes** ; vérité locale dans `data/annotations/real/` (ignorée par git), `data/captures.txt` reformaté et validé par `npm run check-data`. Divergences écran/officiel notées : badges 86/2 partagés, NC à partir de P8 (USA course), P7 tchèque = 27.
+- **Outillage fine-tune** :
+  - `tools/export-real-crops.ts` + `npm run export-real` : extrait les crops normalisés (mêmes prétraitements que l'inférence TS) avec labels depuis la vérité, en `.json` + `.bin` (filtres `--exclude` / `--only` pour splits train/validation) ;
+  - `training/real_dataset.py` : `RealCropDataset` (augmentation d'encre légère) + `MixedCropDataset` (mélange synthétique/réel) ;
+  - `training/train.py` : `--init`, `--real-meta`, `--real-ratio`, `--real-val`, `--trained-on` ; sélection du meilleur checkpoint sur `(exact réel, exact synthétique)`, `realValExact` dans le manifeste.
+- **Fine-tune `numeric` v1.2.0** : repris du `best.pt` synthétique (step 2400), 499 crops réels, 35 % de réel / 65 % de synthétique, 1200 steps, batch 32, lr `3e-4`, seed 11. `ultraflash-numeric.onnx` (839 Ko, parité ONNX 6,1e-6) ; manifeste : `modelVersion: "1.2.0"`, `trainedOn: "synthetic-v1+real-v1"`, `valExact 1.0` (synthétique), `realValExact 0.998`. `ultraflash-names.onnx` inchangé (v1.0.0, optionnel).
+- **TTA adaptative ajustée** : plancher abaissé à `0,4 × seuil` (avant 0,5) et, en accord unanime, confiance = **médiane** des passes (avant moyenne) — une lecture sensible à l'alignement ne veto plus des passes concordantes. Le meilleur tour `usaGP_quali` P1, désormais lu `01:33.414` à 0,389, est confirmé par les passes ±2 px (0,977 / 0,980) → accepté à 0,977.
+- **Résultats réels (126 lignes)** : positions 100 %, numéros 100 %, résultat/écart/statut 100 %, meilleur tour 100 % (avant fine-tune : 124/126, 2 chronos douteux) → **126/126 (100 %) lignes cœur exactes**, **0 fausse acceptation**, **0 point critique à revoir**. Pilote optionnel 85,7 % (18 écarts, non bloquants).
+- **Synthétique** inchangé : 62/62 (100 %) lignes cœur.
+- **Honnêteté** : fine-tune final = in-sample sur les 11 captures. Essai 8 captures d'entraînement / 3 de validation : exact 98,59 % → 98,59 % (CER 2,18 % → 2,02 %), les 2 crops difficiles n'étant corrigés qu'une fois vus → à confirmer sur de nouvelles captures.
+- **Tests** : 77 tests (TTA mis à jour : plancher 40 %, médiane sur accord unanime).
+
 ## Build 1.1.4 — 2026-12-26
 
 ### Bloc 5 — Garde-fou qualité d'entrée

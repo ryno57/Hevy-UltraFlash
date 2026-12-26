@@ -166,7 +166,7 @@ describe('recognizeScoreboard orchestration (fake recognizer)', () => {
     const number = result.scoreboard.rows[0].number;
     expect(number.status).toBe('ok');
     expect(number.value).toBe(truthNumber);
-    expect(number.confidence).toBeCloseTo((0.55 + 0.9 + 0.9) / 3);
+    expect(number.confidence).toBeCloseTo(0.9);
     expect(result.scoreboard.review.fields).toEqual([]);
   });
 

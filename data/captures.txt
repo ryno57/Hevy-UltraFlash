@@ -3,11 +3,23 @@
 # Vérification : npm run check-data
 # Vérité terrain locale (ignorée par git) : data/annotations/real/
 #
-# Japon — MotoGP 24
+# Japon - MotoGP 24
 crops/motogp24/JapaneGP_quali.png | motogp24 | quali | https://lote-league.vercel.app/motosex-league/season-4/split-1-season-4/gp/japan | lignes 1-12 ; badges à l'écran : Venn=1, INUX=21, Zorreezy=86
 crops/motogp24/JapaneGP_race.png  | motogp24 | race  | https://lote-league.vercel.app/motosex-league/season-4/split-1-season-4/gp/japan | lignes 1-12 ; badges à l'écran : Venn=1, INUX=21
 #
-# Thaïlande — MotoGP 24 (quali = deux captures complémentaires, lignes 1-12 et 4-15)
+# Thaïlande - MotoGP 24 (quali = deux captures complémentaires, lignes 1-12 et 4-15)
 crops/motogp24/thaiGP_quali1.png | motogp24 | quali | https://lote-league.vercel.app/motosex-league/season-4/split-1-season-4/gp/thailand | lignes 1-12
 crops/motogp24/thaiGP_quali2.png | motogp24 | quali | https://lote-league.vercel.app/motosex-league/season-4/split-1-season-4/gp/thailand | lignes 4-15 (recoupe quali1)
 crops/motogp24/thaiGP_race.png   | motogp24 | race  | https://lote-league.vercel.app/motosex-league/season-4/split-1-season-4/gp/thailand | lignes 1-12
+#
+# USA (Indianapolis) - MotoGP 24
+crops/motogp24/usaGP_quali.png | motogp24 | quali | https://lote-league.vercel.app/motosex-league/season-4/split-1-season-4/gp/indianapolis | lignes 1-12 ; écran : ZORREEZY=86 (officiel 89)
+crops/motogp24/usaGP_race.png  | motogp24 | race  | https://lote-league.vercel.app/motosex-league/season-4/split-1-season-4/gp/indianapolis | lignes 1-12 ; écran : NC à partir de P8, ZORREEZY=86
+#
+# Portugal (Portimao) - MotoGP 24
+crops/motogp24/portugalGP_quali.png | motogp24 | quali | https://lote-league.vercel.app/motosex-league/season-4/split-1-season-4/gp/portimao | lignes 1-9 ; écran : badge 2 partagé (Wang YENN, Péterminátor), P9 NC
+crops/motogp24/portugalGP_race.png  | motogp24 | race  | https://lote-league.vercel.app/motosex-league/season-4/split-1-season-4/gp/portimao | lignes 1-9 ; écran : badge 2 partagé, P9 Bunny ▲ NC
+#
+# Tchéquie (Brno) - MotoGP 24
+crops/motogp24/CzechGP_quali.png | motogp24 | quali | https://lote-league.vercel.app/motosex-league/season-4/split-1-season-4/gp/czechia | lignes 1-12 ; écran : Sylvester YNGWIE
+crops/motogp24/CzechGP_race.png  | motogp24 | race  | https://lote-league.vercel.app/motosex-league/season-4/split-1-season-4/gp/czechia | lignes 1-12 ; écran : P7 badge 27 (officiel 31), LimmyLimee, P11-12 NC

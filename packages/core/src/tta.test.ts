@@ -42,20 +42,22 @@ describe('adaptive TTA', () => {
 
   it('triggers only for borderline numeric cells', () => {
     const t = DEFAULT_THRESHOLDS;
-    // number threshold 0.60, margin 0.10, floor 0.30
+    // number threshold 0.60, margin 0.10, floor 0.24
     expect(shouldRunTta('number', rec('86', 0.55), t)).toBe(true);
     expect(shouldRunTta('number', rec('86', 0.69), t)).toBe(true);
+    expect(shouldRunTta('number', rec('86', 0.25), t)).toBe(true);
     expect(shouldRunTta('number', rec('86', 0.7), t)).toBe(false);
     expect(shouldRunTta('number', rec('86', 0.95), t)).toBe(false);
     expect(shouldRunTta('number', rec('86', 0.2), t)).toBe(false); // hopeless, already flagged
     expect(shouldRunTta('number', rec('', 0.5), t)).toBe(false); // nothing read
     expect(shouldRunTta('driver', rec('Ada', 0.6), t)).toBe(false); // optional field
-    // pos 0.65 / result & bestLap 0.80
+    // pos 0.65 / result & bestLap 0.80 (floor 0.32)
     expect(shouldRunTta('pos', rec('4', 0.7), t)).toBe(true);
     expect(shouldRunTta('pos', rec('4', 0.8), t)).toBe(false);
     expect(shouldRunTta('result', rec('+1.234', 0.85), t)).toBe(true);
     expect(shouldRunTta('result', rec('+1.234', 0.92), t)).toBe(false);
     expect(shouldRunTta('bestLap', rec('01:30.000', 0.85), t)).toBe(true);
+    expect(shouldRunTta('bestLap', rec('01:30.000', 0.35), t)).toBe(true);
     expect(shouldRunTta('bestLap', rec('01:30.000', 0.1), t)).toBe(false);
   });
 
@@ -73,11 +75,20 @@ describe('adaptive TTA', () => {
     expect(combineTta(original, [rec('', 0), rec('', 0)])).toBe(original);
   });
 
-  it('averages confidence on unanimous agreement', () => {
+  it('uses the median confidence on unanimous agreement', () => {
     const out = combineTta(rec('86', 0.55, 0.5), [rec('86', 0.85, 0.8), rec('86', 0.88, 0.8)]);
     expect(out.text).toBe('86');
-    expect(out.confidence).toBeCloseTo((0.55 + 0.85 + 0.88) / 3);
+    expect(out.confidence).toBeCloseTo(0.85);
     expect(out.minConfidence).toBeCloseTo(0.5);
+
+    // One alignment-sensitive low reading cannot veto two confident agreeing passes.
+    const rescued = combineTta(rec('01:33.414', 0.389, 0.389), [
+      rec('01:33.414', 0.977, 0.836),
+      rec('01:33.414', 0.98, 0.861),
+    ]);
+    expect(rescued.text).toBe('01:33.414');
+    expect(rescued.confidence).toBeCloseTo(0.977);
+    expect(rescued.confidence).toBeGreaterThan(DEFAULT_THRESHOLDS.bestLapConfidence);
   });
 
   it('penalises disagreement below every threshold', () => {
@@ -123,7 +134,7 @@ describe('adaptive TTA', () => {
     expect(variantCount).toBe(TTA_SHIFTS.length);
     expect(Array.from(firstVariant ?? [])).toEqual(Array.from(shiftCrop(cells[0].crop, TTA_SHIFTS[0]).data));
     expect(results[0].text).toBe('86');
-    expect(results[0].confidence).toBeCloseTo((0.55 + 0.9 + 0.9) / 3);
+    expect(results[0].confidence).toBeCloseTo(0.9);
     expect(results[1]).toEqual(before1);
     expect(results[2]).toEqual(before2);
   });

@@ -30,6 +30,7 @@ from export_onnx import export_onnx
 from model import CRNN, count_parameters
 from fonts import build_font_registry
 from ink import INPUT_HEIGHT, INPUT_WIDTHS
+from real_dataset import MixedCropDataset, RealCropDataset
 from synth_dataset import SynthCropDataset, ctc_collate
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -144,6 +145,12 @@ def main() -> None:
     ap.add_argument("--threads", type=int, default=0)
     ap.add_argument("--run-dir", type=str, default=None)
     ap.add_argument("--no-export", action="store_true")
+    # Fine-tuning on real crops (see tools/export-real-crops.ts).
+    ap.add_argument("--init", type=str, default=None, help="checkpoint to continue from (fine-tune)")
+    ap.add_argument("--real-meta", type=str, default=None, help="exported real crops .json for training")
+    ap.add_argument("--real-ratio", type=float, default=0.3, help="share of real crops per batch (0..1)")
+    ap.add_argument("--real-val", type=str, default=None, help="exported real crops .json for validation")
+    ap.add_argument("--trained-on", type=str, default="synthetic-v1", help="manifest provenance label")
     args = ap.parse_args()
 
     set_seed(args.seed)
@@ -164,8 +171,20 @@ def main() -> None:
 
     train_ds = SynthCropDataset(task, length=args.steps * args.batch_size, seed=args.seed + 11, fonts=registry)
     val_ds = SynthCropDataset(task, length=args.val_samples, seed=args.seed + 999_999, fonts=registry)
+    if args.real_meta:
+        real_ds = RealCropDataset(args.real_meta, task, augment=True, seed=args.seed + 77)
+        print(f"Real train crops: {len(real_ds)} (ratio {args.real_ratio})")
+        train_source: object = MixedCropDataset(
+            train_ds,
+            real_ds,
+            real_ratio=args.real_ratio,
+            length=args.steps * args.batch_size,
+            seed=args.seed + 11,
+        )
+    else:
+        train_source = train_ds
     train_loader = DataLoader(
-        train_ds,
+        train_source,
         batch_size=args.batch_size,
         shuffle=False,
         num_workers=args.workers,
@@ -174,8 +193,19 @@ def main() -> None:
         prefetch_factor=2 if args.workers > 0 else None,
     )
     val_loader = DataLoader(val_ds, batch_size=args.batch_size, shuffle=False, num_workers=0, collate_fn=ctc_collate)
+    real_val_loader = None
+    if args.real_val:
+        real_val_ds = RealCropDataset(args.real_val, task, augment=False)
+        print(f"Real val crops: {len(real_val_ds)}")
+        real_val_loader = DataLoader(
+            real_val_ds, batch_size=args.batch_size, shuffle=False, num_workers=0, collate_fn=ctc_collate
+        )
 
     model = CRNN(num_classes=num_classes)
+    if args.init:
+        init_ckpt = torch.load(args.init, map_location="cpu", weights_only=False)
+        model.load_state_dict(init_ckpt["model"])
+        print(f"Initialized from {args.init} (step {init_ckpt.get('step')})")
     print(f"Task={task} width={width} chars={len(chars)} params={count_parameters(model):,}")
     print(f"Run dir: {run_dir}")
 
@@ -183,6 +213,8 @@ def main() -> None:
     ctc = nn.CTCLoss(blank=0, zero_infinity=True)
 
     best_exact = -1.0
+    best_real_exact: float | None = None
+    best_key: tuple[float, ...] | None = None
     best_path = run_dir / "best.pt"
     history: list[dict] = []
     t0 = time.time()
@@ -220,10 +252,21 @@ def main() -> None:
 
         if step % args.val_every == 0 or step == args.steps:
             metrics = evaluate(model, val_loader, chars)
+            real_metrics = evaluate(model, real_val_loader, chars) if real_val_loader is not None else None
             elapsed = time.time() - t0
             record = {"step": step, "loss": None, "val": metrics, "elapsed_s": round(elapsed, 1)}
+            if real_metrics is not None:
+                record["realVal"] = real_metrics
             history.append(record)
-            print(f"  VAL step {step}: exact={metrics['exact']:.4f} cer={metrics['cer']:.4f} (n={metrics['n']})", flush=True)
+            suffix = (
+                f" | real exact={real_metrics['exact']:.4f} cer={real_metrics['cer']:.4f} (n={real_metrics['n']})"
+                if real_metrics is not None
+                else ""
+            )
+            print(
+                f"  VAL step {step}: exact={metrics['exact']:.4f} cer={metrics['cer']:.4f} (n={metrics['n']}){suffix}",
+                flush=True,
+            )
             ckpt = {
                 "task": task,
                 "width": width,
@@ -232,13 +275,19 @@ def main() -> None:
                 "model": model.state_dict(),
                 "step": step,
                 "metrics": metrics,
+                "realMetrics": real_metrics,
                 "args": vars(args),
             }
             torch.save(ckpt, run_dir / "last.pt")
-            if metrics["exact"] >= best_exact:
+            key: tuple[float, ...] = (
+                (real_metrics["exact"], metrics["exact"]) if real_metrics is not None else (metrics["exact"],)
+            )
+            if best_key is None or key >= best_key:
+                best_key = key
                 best_exact = metrics["exact"]
+                best_real_exact = real_metrics["exact"] if real_metrics is not None else None
                 torch.save(ckpt, best_path)
-                print(f"  new best -> {best_path} (exact={best_exact:.4f})", flush=True)
+                print(f"  new best -> {best_path} (key={key})", flush=True)
 
     (run_dir / "history.json").write_text(json.dumps(history, indent=2), encoding="utf-8")
 
@@ -258,10 +307,12 @@ def main() -> None:
             "chars": chars,
             "blank": 0,
             "trainedAt": datetime.now(timezone.utc).isoformat(),
-            "trainedOn": "synthetic-v1",
+            "trainedOn": args.trained_on,
             "step": int(ckpt.get("step", 0)),
             "valExact": round(float(best_exact if best_exact >= 0 else 0.0), 4),
         }
+        if best_real_exact is not None:
+            entry["realValExact"] = round(float(best_real_exact), 4)
         update_manifest(task, entry)
 
 

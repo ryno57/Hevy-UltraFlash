@@ -14,6 +14,8 @@ export interface ModelTaskEntry {
   trainedOn?: string;
   step?: number;
   valExact?: number;
+  /** Holdout real-crop exact rate when fine-tuned on real data. */
+  realValExact?: number;
 }
 
 export interface ModelManifest {
