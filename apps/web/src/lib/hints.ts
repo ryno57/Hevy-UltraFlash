@@ -55,9 +55,14 @@ export function hintFor(row: ScoreboardRow, field: CellKind, rowIssues: ReviewIs
       break;
     }
     case 'driver': {
-      if (row.driver.status !== 'ok') break;
-      if (row.driver.match) return `corrigé → ${row.driver.match.name}`;
-      return 'lu';
+      // Optional field: never blocks, only a hint (official name comes from the number).
+      if (row.driver.status === 'ok') {
+        if (row.driver.match) return `optionnel · corrigé → ${row.driver.match.name}`;
+        return 'optionnel · indicatif';
+      }
+      if (row.driver.status === 'low_confidence') return 'optionnel · confiance faible';
+      if (row.driver.status === 'empty') return 'optionnel · non lu';
+      return 'optionnel · à vérifier';
     }
     case 'result': {
       if (row.result.status === 'ok') {
@@ -103,9 +108,7 @@ export function hintFor(row: ScoreboardRow, field: CellKind, rowIssues: ReviewIs
         ? row.pos.status
         : field === 'number'
           ? row.number.status
-          : field === 'driver'
-            ? row.driver.status
-            : row.result.status;
+          : row.result.status;
   if (status === 'empty') return 'vide';
   if (status === 'low_confidence') return 'confiance faible';
   return 'à vérifier';

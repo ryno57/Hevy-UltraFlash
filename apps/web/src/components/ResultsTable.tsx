@@ -19,7 +19,7 @@ export function ResultsTable({ scoreboard, drafts, onEdit }: ResultsTableProps) 
         <div className="rt-head">
           <div>Pos</div>
           <div>N°</div>
-          <div>Pilote</div>
+          <div title="Optionnel : ton site peut retrouver le pilote officiel via le numéro">Pilote · optionnel</div>
           <div>Résultat / Écart</div>
           <div>Meilleur tour</div>
         </div>

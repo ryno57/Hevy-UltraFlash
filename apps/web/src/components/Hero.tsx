@@ -9,8 +9,8 @@ export function Hero() {
         </h1>
         <p>
           Dépose un tableau de résultats <strong>déjà recadré</strong> (MotoGP 24 / 20). {APP_NAME} lit
-          positions, numéros, pilotes, écarts et meilleurs tours directement dans ton navigateur — aucune
-          image n’est envoyée sur un serveur.
+          positions, numéros, écarts, chronos et meilleurs tours — et le nom du pilote en bonus — directement
+          dans ton navigateur : aucune image n’est envoyée sur un serveur.
         </p>
       </div>
       <ol className="steps" aria-label="Étapes">

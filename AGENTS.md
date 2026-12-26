@@ -6,17 +6,18 @@
 
 - **Hevy** = l'IA / le produit / l'application web.
 - **UltraFlash** = la famille de modèles actuelle (rapide, légère : 2 CRNN, ~1,8 Mo).
-- Version courante : **Build 1.0.1** (`package.json`, `apps/web/src/lib/brand.ts`, `CHANGELOG.md`). Modèle livré : **UltraFlash 1.0.0** (`manifest.json.modelVersion`), poids inchangés depuis le Build 1.0.0.
+- Version courante : **Build 1.0.2** (`package.json`, `apps/web/src/lib/brand.ts`, `CHANGELOG.md`). Modèle livré : **UltraFlash 1.0.0** (`manifest.json.modelVersion`), poids inchangés depuis le Build 1.0.0.
 - Interface en **français**, code/identifiants/commentaires en **anglais** (les docs sont en français).
 
 ## État actuel (à tenir à jour)
 
 - Pipeline complet fonctionnel : upload/collage → layout → encre → OCR (ONNX Web Worker) → parsing/validation → revue → JSON/CSV.
 - Modèles `UltraFlash v1.0.0` entraînés **uniquement sur du synthétique** (voir `training/README.md`).
-- **Test réel Build 1.0.1** : 5 captures MotoGP 24 (Japon + Thaïlande, quali/course, 60 lignes, vérité dans `data/annotations/real/` — ignorée par git). Après corrections d'encre/géométrie : positions 100 %, résultat 100 %, meilleur tour 98,3 % (+1 signalé), numéros 91,7 % (+5 signalés, tous justes), pilotes 85 % (9 écarts : `Y`↔`V`, `▲`→`4`). **0 erreur silencieuse** sur positions/chronos/numéros.
+- **Test réel Build 1.0.1/1.0.2** : 5 captures MotoGP 24 (Japon + Thaïlande, quali/course, 60 lignes, vérité dans `data/annotations/real/` — ignorée par git). Champs critiques : positions 100 %, résultat 100 %, meilleur tour 98,3 % (+1 signalé), numéros 91,7 % (+5 signalés, tous justes) → **54/60 (90 %) lignes cœur exactes**, **0 erreur silencieuse** sur positions/chronos/numéros. Pilote optionnel : 85 % exact (9 écarts `Y`↔`V`, `▲`→`4`), non bloquants, sans impact pour le site qui résout par le numéro.
+- **Flux produit** : l'IA **propose** (champs critiques + pilote indicatif), l'humain **retouche quelques secondes** avant sauvegarde dans le site. Le principal gain attendu est la saisie des chronos/écarts (sinon ~20 min à la main).
 - Les exemples et le guide de cadrage du site sont des images **synthétiques** temporaires (`apps/web/public/samples/`) ; les captures réelles sont dans `data/crops/motogp24/` (ignorées par git).
 - Les données réelles sont ignorées par git (voir `.gitignore`) : ne jamais committer d'images de captures ni de résultats personnels.
-- Prochain gros lot : plus de captures réelles + golden set élargi, puis fine-tune des modèles (pilotes en priorité) et calibration des seuils ; le roster optionnel (`options.roster`) peut corriger les confusions `Y`/`V` quand les noms sont connus.
+- Prochain gros lot : plus de captures réelles + golden set élargi, puis fine-tune du **modèle numérique en priorité** (chronos, gaps, badges) et calibration des seuils ; le modèle de noms reste secondaire (optionnel). Objectif Build 1.1.0.
 
 ## Carte des fichiers (où chercher quoi)
 
@@ -75,7 +76,10 @@ data/                     Zone de dépôt des vraies captures (images ignorées 
 
 ## Règles métier / invariants
 
-- **Jamais de chiffre inventé** : si la confiance est sous le seuil ou le format invalide, `status` n'est pas `ok` et `ms`/`value` restent `null` ; l'UI le signale dans `review.fields`. Ne pas contourner.
+- **Jamais de chiffre inventé** : si la confiance est sous le seuil ou le format invalide, `status` n'est pas `ok` et `ms`/`value` restent `null` ; l'UI le signale dans `review.fields`. Le site ne doit **jamais** utiliser une valeur dont `status !== 'ok'`. Ne pas contourner.
+- **Pilote = optionnel / indicatif** : `driver` reste dans le JSON (valeur, `raw`, confiance, `status`, `match`) mais ses doutes **ne sont pas** dans `review.fields` et ne bloquent jamais l'export. Le site retrouve le nom officiel via le **numéro** dans sa base ; le texte du pilote sert de bonus / départage (ex. deux pilotes avec le badge `4` : Tondisex et Latola).
+- **Validité métier** : `review.fields` ne contient que les champs critiques (`pos`, `number`, `result`, `bestLap`). `review.needed === false` = tous les champs critiques sûrs et cohérents ; le pilote peut malgré tout être imparfait.
+- **Doublons de numéros** : le numéro affiché n'est pas unique (cf. `4` pour deux pilotes) et peut différer de la page officielle (cf. Japon Venn/INUX/Zorreezy) ; ne jamais assumer que `numéro → pilote` est bijectif ni identique aux résultats officiels.
 - `raw` est toujours conservé tel que lu (ou saisi).
 - Confiances par défaut : `numeric = 0.80`, `names = 0.75` (`DEFAULT_THRESHOLDS` dans `pipeline.ts`) ; à recalibrer sur le golden set réel.
 - `bestLap.fastestVisible` = minimum des meilleurs tours valides **parmi les lignes visibles** (jamais prétendre au global sur un crop partiel).
@@ -89,9 +93,9 @@ data/                     Zone de dépôt des vraies captures (images ignorées 
 
 ```bash
 npm run dev / build / preview
-npm test                  # 41 tests (Vitest)
+npm test                  # 43 tests (Vitest)
 npm run typecheck
-npm run eval              # fixtures/synthetic par défaut ; --dataset <dossier> ; --verbose ; --show-errors N
+npm run eval              # fixtures/synthetic ; affiche aussi « Core rows exact » (pilote ignoré)
 npm run run-image -- <image> --session race --debug
 npm run check-data        # valide data/captures.txt
 npm run copy-ort

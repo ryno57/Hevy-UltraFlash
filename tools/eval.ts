@@ -105,7 +105,8 @@ for (const labelFile of labelFiles) {
 const merged = mergeEvalReports(reports);
 console.log(`\nEvaluated ${reports.length} images from ${datasetDir}`);
 console.log(`Latency (pipeline only): avg ${(latencyTotal / Math.max(1, reports.length)).toFixed(1)} ms, max ${latencyMax.toFixed(1)} ms`);
-console.log(`Rows exact: ${merged.rowsExact}/${merged.rowsTotal}`);
+console.log(`Rows exact (all fields incl. driver): ${merged.rowsExact}/${merged.rowsTotal}`);
+console.log(`Core rows exact (pos + n° + résultat + meilleur tour, driver optionnel): ${merged.coreRowsExact}/${merged.rowsTotal} (${((merged.coreRowsExact / Math.max(1, merged.rowsTotal)) * 100).toFixed(1)}%)`);
 console.log('');
 console.log('field       total  correct  abstained  wrongAccepted  coverage  autoPrecision');
 for (const f of FIELDS) {

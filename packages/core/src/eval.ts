@@ -20,9 +20,21 @@ export interface RowComparison {
 export interface EvalReport {
   fields: Record<EvalField, FieldCounts>;
   rows: RowComparison[];
+  /** Rows where every field (including optional driver) is correct. */
   rowsExact: number;
+  /** Rows where the critical fields (pos, number, result, bestLap) are all correct. */
+  coreRowsExact: number;
   rowsTotal: number;
   rowCountMismatch: { predicted: number; expected: number } | null;
+}
+
+function isCoreExact(row: RowComparison): boolean {
+  return (
+    row.fields.pos === 'correct' &&
+    row.fields.number === 'correct' &&
+    row.fields.result === 'correct' &&
+    row.fields.bestLap === 'correct'
+  );
 }
 
 function expectedResult(truth: GroundTruthRow['result']) {
@@ -126,6 +138,7 @@ export function evaluateScoreboard(pred: ScoreboardResult, truth: GroundTruth): 
     fields,
     rows,
     rowsExact,
+    coreRowsExact: rows.filter(isCoreExact).length,
     rowsTotal: total,
     rowCountMismatch:
       pred.rows.length !== truth.rows.length
@@ -145,6 +158,7 @@ export function mergeEvalReports(reports: EvalReport[]): EvalReport {
     },
     rows: [],
     rowsExact: 0,
+    coreRowsExact: 0,
     rowsTotal: 0,
     rowCountMismatch: null,
   };
@@ -158,6 +172,7 @@ export function mergeEvalReports(reports: EvalReport[]): EvalReport {
       a.total += b.total;
     }
     merged.rowsExact += r.rowsExact;
+    merged.coreRowsExact += r.coreRowsExact;
     merged.rowsTotal += r.rowsTotal;
     if (r.rowCountMismatch) merged.rowCountMismatch = r.rowCountMismatch;
   }

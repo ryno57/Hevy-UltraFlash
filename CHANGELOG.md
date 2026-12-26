@@ -2,6 +2,18 @@
 
 Toutes les évolutions notables sont listées ici. Format des commits : `Build X.Y.Z — résumé`.
 
+## Build 1.0.2 — 2026-12-26
+
+### Le pilote devient optionnel, le cœur chiffré devient la priorité
+
+- **Validation / revue** : les doutes sur le `driver` (confiance faible, vide, etc.) ne bloquent plus la revue ; seuls les champs critiques (position, numéro, résultat/écart, meilleur tour) déclenchent `review.needed`. Le champ `driver` reste dans le JSON avec son statut et sa confiance, à titre indicatif / départage.
+- **UI** : colonne « Pilote · optionnel », indices « optionnel · indicatif / confiance faible… », texte d'accueil ajusté (pilote en bonus).
+- **Évaluation** : nouveau score **ligne cœur** (`coreRowsExact` : position + n° + résultat + meilleur tour exacts, pilote ignoré) affiché par `npm run eval`.
+  - Synthétique (6 fixtures) : **59/62 (95,2 %)** lignes cœur exactes (vs 58/62 tous champs).
+  - Réel (5 captures, 60 lignes) : **54/60 (90,0 %)** lignes cœur exactes ; les 6 restantes sont signalées (5 badges à confiance faible, 1 chrono douteux) ; **0 valeur critique fausse acceptée**.
+- **Tests** : 43 tests (pilote non bloquant, score cœur).
+- **Docs** : contrat d'intégration site (« proposition → retouche humaine → save ») et invariants mis à jour.
+
 ## Build 1.0.1 — 2026-12-26
 
 ### Compatibilité vraies captures MotoGP 24

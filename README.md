@@ -9,7 +9,7 @@ Dépose une capture **déjà recadrée** (colonne position → meilleur tour) : 
 - **Prudent par design** : un chiffre douteux n'est jamais inventé — il passe en `low_confidence` et apparaît dans la liste des points à vérifier.
 - **Hébergement statique** : prévu pour Vercel Hobby (aucune fonction serverless, aucun coût de calcul).
 
-> **Build 1.0.1** : toute la chaîne est fonctionnelle et testée, y compris sur **5 vraies captures MotoGP 24** (Japon + Thaïlande). Les modèles livrés sont **UltraFlash v1.0.0**, entraînés pour l'instant sur des **tableaux synthétiques** ; le test réel a servi à corriger l'extraction d'encre et la géométrie, pas encore à réentraîner les réseaux (voir « Test sur vraies captures »).
+> **Build 1.0.2** : toute la chaîne est fonctionnelle et testée, y compris sur **5 vraies captures MotoGP 24** (Japon + Thaïlande). Les modèles livrés sont **UltraFlash v1.0.0**, entraînés pour l'instant sur des **tableaux synthétiques** ; le test réel a servi à corriger l'extraction d'encre et la géométrie, pas encore à réentraîner les réseaux. **Le pilote est optionnel/indicatif** : ton site résout le nom officiel via le numéro ; les champs critiques sont position, numéro, résultat/écart et meilleur tour.
 
 ---
 
@@ -132,20 +132,31 @@ Pipeline complet, 20 tableaux synthétiques / 199 lignes :
 
 Captures : Japon (quali + course) et Thaïlande (quali en 2 crops complémentaires + course), vérité locale dans `data/annotations/real/` (ignorée par git). Après les correctifs d'encre/géométrie du Build 1.0.1, **sans réentraînement** :
 
-| Champ | Exact | Abstention / revue | Erreur acceptée |
-|---|---|---|---|
-| Position | 100 % | 0 % | 0 |
-| Numéro de badge | 91,7 % | 8,3 % (5 badges, tous justes) | 0 |
-| Pilote | 85,0 % | 0 % | 9 |
-| Résultat / écart / statut | 100 % | 0 % | 0 |
-| Meilleur tour | 98,3 % | 1,7 % (1 chrono douteux signalé) | 0 |
+| Champ | Rôle | Exact | Abstention / revue | Fausse acceptation |
+|---|---|---|---|---|
+| Position | critique | 100 % | 0 % | 0 |
+| Numéro de badge | critique | 91,7 % | 8,3 % (5 badges, tous justes) | 0 |
+| Résultat / écart / statut | critique | 100 % | 0 % | 0 |
+| Meilleur tour | critique | 98,3 % | 1,7 % (1 chrono douteux signalé) | 0 |
+| Pilote | **optionnel / indicatif** | 85,0 % | — (jamais bloquant) | 9 |
 
-- **46 / 60 lignes 100 % exactes**. Latence pipeline ~200 ms en Node sur ce PC.
-- **Zéro erreur silencieuse** sur positions, chronos, écarts et numéros ; les 5 badges manqués et le chrono difficile sont bien remontés dans « points à vérifier ».
-- Les 9 écarts restants sont tous des **pseudos** : `Duży DYM` lu `DVM`/`DVYM` (4×), `ZORREEZY` lu `ZORREEZV` (1×), et le symbole `▲` lu `4` (4×). C'est le signe que le modèle de noms n'a pas encore vu la police réelle → fine-tune sur les crops réels + roster.
-- Les pages officielles Lote League divergent parfois de l'écran (Venn/INUX/Zorreezy au Japon) : la vérité d'entraînement suit la capture, pas la page.
+- **54 / 60 (90 %) lignes « cœur » exactes** : position, numéro, résultat, meilleur tour. **6 lignes à revoir** (5 badges à confiance faible dont la valeur brute est juste, 1 chrono à corriger). Latence pipeline ~200 ms en Node sur ce PC.
+- **Zéro erreur silencieuse** sur positions, chronos, écarts et numéros.
+- Les 9 écarts de pilotes sont `Duży DYM` lu `DVM`/`DVYM` (4×), `ZORREEZY` lu `ZORREEZV` (1×) et le symbole `▲` lu `4` (4×). Ils **ne bloquent plus la revue** : ton site résout le nom par le numéro, le texte du pilote sert de bonus/départage.
+- Les pages officielles Lote League divergent parfois de l'écran (Venn/INUX/Zorreezy au Japon) : la vérité d'entraînement suit la capture, pas la page. De même, un numéro n'est pas unique (deux pilotes en `#4` en Thaïlande).
+- **Prochaine étape** : élargir le golden set réel (plus de captures, autres circuits), fine-tuner le **modèle numérique** en priorité (chronos/gaps/badges), recalibrer les seuils, puis Build 1.1.0.
 
-- **Prochaine étape** : élargir le golden set réel (plus de captures, autres circuits), fine-tuner les deux CRNN sur les crops réels (pilotes en priorité), recalibrer les seuils, puis Build 1.1.0.
+---
+
+## Intégration côté site (flux conseillé)
+
+L'IA **propose**, l'humain **retouche quelques secondes**, le site **enregistre** :
+
+1. Appelle l'IA sur la capture recroppée ; récupère le JSON (`schema: 1`).
+2. Pour chaque ligne, n'utilise **jamais** une valeur dont `status !== "ok"` (ou `bestLap.status` hors `ok` / `no_lap`). Ces cellules sont déjà listées dans `review.fields` → à faire confirmer/corriger par l'humain.
+3. Résous le pilote officiel via `row.number.value` dans ta base (le champ `driver` est optionnel : bonus, ou départage en cas de numéro dupliqué comme `#4`).
+4. Laisse l'humain valider/corriger en quelques secondes (les champs critiques en doute + éventuellement le pilote), puis sauvegarde.
+5. `review.needed === false` = tous les champs critiques sont sûrs et cohérents (le pilote peut rester imparfait sans conséquence).
 
 ---
 
@@ -187,4 +198,4 @@ Limites Vercel Hobby : usage **personnel non commercial**, 100 Go de transfert/m
 - **Synchronisation TS ↔ Python** : constantes d'encre, normalisation et géométrie de référence sont dupliquées volontairement (inférence vs entraînement) et documentées dans `AGENTS.md` ; toute modif doit être faite des deux côtés + tests/retrain.
 - **Polices** : aucune police distribuée. L'entraînement utilise `training/fonts/` (polices libres) puis quelques polices système proches.
 - **Confidentialité** : aucune télémétrie, aucun appel réseau hors chargement des fichiers statiques du site.
-- **Tests** : `parse.test.ts`, `layout.test.ts` (géométrie + encre sur 6 fixtures), `pipeline.test.ts` (orchestration, abstention, layout inconnu), `validate.test.ts` (pole vide en qualifs, non-cascade des positions, `fastestVisible`, éval), `ctc.test.ts` — **41 tests**.
+- **Tests** : `parse.test.ts`, `layout.test.ts` (géométrie + encre sur 6 fixtures), `pipeline.test.ts` (orchestration, abstention, layout inconnu), `validate.test.ts` (pole vide en qualifs, non-cascade des positions, `fastestVisible`, pilote non bloquant, score cœur, éval), `ctc.test.ts` — **43 tests**.

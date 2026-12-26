@@ -46,9 +46,8 @@ export function validateScoreboard(rows: ScoreboardRow[], session: Session): Sco
     if (row.number.status !== 'ok') {
       pushIssue(issues, i, 'number', statusReason('number', row.number.status));
     }
-    if (row.driver.status !== 'ok') {
-      pushIssue(issues, i, 'driver', statusReason('driver', row.driver.status));
-    }
+    // `driver` is optional/indicative: a doubtful name never blocks review
+    // (the site resolves the official name from the rider number).
     if (row.result.status !== 'ok') {
       // In qualifying the pole row legitimately has no gap/time in this column.
       const poleBlank =
