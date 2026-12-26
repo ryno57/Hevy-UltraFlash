@@ -1,0 +1,35 @@
+﻿{
+  "name": "hevy-ultraflash",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Ultra-light on-device OCR for racing game result screenshots (MotoGP 20 / 24).",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w @hevy/web",
+    "build": "npm run build -w @hevy/web",
+    "preview": "npm run preview -w @hevy/web",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "copy-ort": "node tools/copy-ort.mjs",
+    "run-image": "tsx tools/run-image.ts",
+    "eval": "tsx tools/eval.ts",
+    "check-data": "tsx tools/check-captures.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "onnxruntime-node": "^1.31.1",
+    "sharp": "^0.35.6",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true,
+    "onnxruntime-node@1.31.1": true,
+    "protobufjs@7.6.6": true
+  }
+}

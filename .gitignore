@@ -1,0 +1,37 @@
+node_modules/
+dist/
+.vite/
+*.tsbuildinfo
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+training/runs/
+training/.cache/
+data/synthetic/
+
+# copied from onnxruntime-web by tools/copy-ort.mjs
+apps/web/public/ort/
+
+# Local datasets: images stay local unless you explicitly un-ignore them.
+data/crops/**/*.png
+data/crops/**/*.jpg
+data/crops/**/*.jpeg
+data/crops/**/*.webp
+data/inbox/
+data/results/*
+!data/results/README.md
+data/annotations/*
+!data/annotations/README.md
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# Logs
+*.log

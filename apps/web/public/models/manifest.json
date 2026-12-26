@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "tasks": {
+    "numeric": {
+      "file": "ultraflash-numeric.onnx",
+      "height": 32,
+      "width": 192,
+      "chars": "0123456789:+-.ABCDEFGHIJKLMNOPQRSTUVWXYZ",
+      "blank": 0,
+      "trainedAt": "2026-12-26T06:42:55.488376+00:00",
+      "trainedOn": "synthetic-v1",
+      "step": 2400,
+      "valExact": 1
+    },
+    "names": {
+      "file": "ultraflash-names.onnx",
+      "height": 32,
+      "width": 320,
+      "chars": "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 -_.'!?@#&+()/ÀÁÂÃÄÅÆÇÈÉÊËÌÍÎÏÐÑÒÓÔÕÖØÙÚÛÜÝÞßàáâãäåæçèéêëìíîïðñòóôõöøùúûüýþÿĀāĂăĄąĆćČčĎďĐđĒēĖėĘęĚěĞğĪīĮįİıŁłŃńŇňŌōŐőŒœŘřŚśŞşŠšŢţŤťŪūŮůŰűŲųŹźŻżŽž♥▲",
+      "blank": 0,
+      "trainedAt": "2026-12-26T07:03:58.818355+00:00",
+      "trainedOn": "synthetic-v1",
+      "step": 3200,
+      "valExact": 0.9725
+    }
+  },
+  "updatedAt": "2026-12-26T07:03:58.826636+00:00",
+  "engine": "hevy",
+  "model": "ultraflash",
+  "modelVersion": "1.0.0"
+}

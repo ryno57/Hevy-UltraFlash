@@ -1,0 +1,9 @@
+# Manifeste des captures réelles.
+# Format : fichier | jeu | session | url_resultats | notes
+# Voir data/README.md pour la spec de cadrage et des exemples.
+# Contrôle rapide : npm run check-data
+#
+# Exemple (à décommenter / remplacer) :
+# crops/motogp24/race_001.png  | motogp24 | race  | https://exemple.fr/resultats/123 | ligne 1 incluse
+# crops/motogp24/quali_001.jpg | motogp24 | quali | https://exemple.fr/resultats/124 |
+# crops/motogp20/quali_001.png | motogp20 | quali | https://exemple.fr/resultats/118 |

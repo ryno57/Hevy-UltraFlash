@@ -1,0 +1,139 @@
+{
+  "version": 1,
+  "generator": "training/synth_table.py",
+  "seed": 45,
+  "session": "quali",
+  "game": "motogp24",
+  "width": 1280,
+  "height": 750,
+  "scale": 1.25,
+  "rows": [
+    {
+      "pos": 1,
+      "number": "32",
+      "driver": "Bratono_brabri",
+      "result": {
+        "raw": "01:57.375",
+        "kind": "time"
+      },
+      "bestLap": {
+        "raw": "01:28.096",
+        "status": "ok",
+        "fastest": true
+      }
+    },
+    {
+      "pos": 2,
+      "number": "64",
+      "driver": "__sa",
+      "result": {
+        "raw": "+0.253",
+        "kind": "gap"
+      },
+      "bestLap": {
+        "raw": "01:28.607",
+        "status": "ok",
+        "fastest": false
+      }
+    },
+    {
+      "pos": 3,
+      "number": "92",
+      "driver": "Rin",
+      "result": {
+        "raw": "+0.603",
+        "kind": "gap"
+      },
+      "bestLap": {
+        "raw": "01:28.718",
+        "status": "ok",
+        "fastest": false
+      }
+    },
+    {
+      "pos": 4,
+      "number": "80",
+      "driver": "Marta",
+      "result": {
+        "raw": "+0.678",
+        "kind": "gap"
+      },
+      "bestLap": {
+        "raw": "01:29.546",
+        "status": "ok",
+        "fastest": false
+      }
+    },
+    {
+      "pos": 5,
+      "number": "55",
+      "driver": "lothevy",
+      "result": {
+        "raw": "+1.223",
+        "kind": "gap"
+      },
+      "bestLap": {
+        "raw": "01:29.443",
+        "status": "ok",
+        "fastest": false
+      }
+    },
+    {
+      "pos": 6,
+      "number": "38",
+      "driver": "François",
+      "result": {
+        "raw": "+1.568",
+        "kind": "gap"
+      },
+      "bestLap": {
+        "raw": "01:29.905",
+        "status": "ok",
+        "fastest": false
+      }
+    },
+    {
+      "pos": 7,
+      "number": "27",
+      "driver": "Luca",
+      "result": {
+        "raw": "+2.040",
+        "kind": "gap"
+      },
+      "bestLap": {
+        "raw": "01:29.751",
+        "status": "ok",
+        "fastest": false
+      }
+    },
+    {
+      "pos": 8,
+      "number": "54",
+      "driver": "Trail Brake",
+      "result": {
+        "raw": "+2.726",
+        "kind": "gap"
+      },
+      "bestLap": {
+        "raw": "01:30.073",
+        "status": "ok",
+        "fastest": false
+      }
+    },
+    {
+      "pos": 9,
+      "number": "50",
+      "driver": "Giulia",
+      "result": {
+        "raw": "+2.990",
+        "kind": "gap"
+      },
+      "bestLap": {
+        "raw": "01:30.759",
+        "status": "ok",
+        "fastest": false
+      }
+    }
+  ],
+  "file": "table_00045.png"
+}

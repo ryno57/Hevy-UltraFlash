@@ -1,0 +1,25 @@
+:root {
+  --bg: #07090e;
+  --bg-soft: #0c0f16;
+  --panel: #10141d;
+  --panel-2: #151a25;
+  --panel-3: #1c2231;
+  --border: rgba(255, 255, 255, 0.075);
+  --border-strong: rgba(255, 255, 255, 0.15);
+  --text: #f1f4f9;
+  --muted: #8d96aa;
+  --muted-2: #667086;
+  --accent: #ff5b1f;
+  --accent-2: #ffb020;
+  --accent-soft: rgba(255, 91, 31, 0.12);
+  --green: #38d39f;
+  --green-soft: rgba(56, 211, 159, 0.11);
+  --red: #ff4d5a;
+  --red-soft: rgba(255, 77, 90, 0.11);
+  --amber: #ffb020;
+  --amber-soft: rgba(255, 176, 32, 0.1);
+  --mono: 'Cascadia Code', 'JetBrains Mono', ui-monospace, SFMono-Regular, Consolas, 'Liberation Mono', monospace;
+  --sans: 'Inter', 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+  --radius: 20px;
+  --radius-sm: 10px;
+}

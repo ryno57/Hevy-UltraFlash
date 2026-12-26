@@ -1,0 +1,138 @@
+# AGENTS.md — carte du projet Hevy / UltraFlash
+
+À lire **en premier** par toute session IA (ou humain) qui reprend le projet. Ce fichier dit où trouver quoi, ce qu'il ne faut pas casser, et comment livrer.
+
+## Identité
+
+- **Hevy** = l'IA / le produit / l'application web.
+- **UltraFlash** = la famille de modèles actuelle (rapide, légère : 2 CRNN, ~1,8 Mo).
+- Version courante : **Build 1.0.0** (`package.json`, `apps/web/src/lib/brand.ts`, `apps/web/public/models/manifest.json`, `CHANGELOG.md` — à garder synchronisés).
+- Interface en **français**, code/identifiants/commentaires en **anglais** (les docs sont en français).
+
+## État actuel (à tenir à jour)
+
+- Pipeline complet fonctionnel : upload/collage → layout → encre → OCR (ONNX Web Worker) → parsing/validation → revue → JSON/CSV.
+- Modèles `UltraFlash v1` entraînés **uniquement sur du synthétique** (voir `training/README.md`). **Aucune vraie capture MotoGP n'a encore été vue.** Le prochain gros lot est l'ingestion des vraies données (`data/captures.txt`), le golden set réel, la calibration et le fine-tune.
+- Les exemples et le guide de cadrage du site sont des images **synthétiques** temporaires (`apps/web/public/samples/`).
+- Les données réelles sont ignorées par git (voir `.gitignore`) : ne jamais committer d'images de captures ni de résultats personnels.
+
+## Carte des fichiers (où chercher quoi)
+
+| Je veux… | Va voir… |
+|---|---|
+| Lancer / builder / tester | `package.json` (scripts), cette page section Commandes |
+| Modifier l'UI, un panneau, un bouton | `apps/web/src/components/` (un fichier = un composant) et `apps/web/src/styles/` |
+| Modifier l'état de l'app / le cycle de vie | `apps/web/src/hooks/` (`useEngine.ts`, `useScoreboardSession.ts`), `apps/web/src/App.tsx` |
+| Modifier l'upload, le presse-papiers, les exports | `apps/web/src/components/UploadPanel.tsx`, `apps/web/src/lib/export.ts` |
+| Modifier la reconnaissance en navigateur | `apps/web/src/worker.ts`, `apps/web/src/lib/workerClient.ts`, `packages/ocr/src/onnx.ts` |
+| Modifier la géométrie (lignes, colonnes, profil) | `packages/core/src/profile.ts`, `packages/core/src/layout.ts` (+ miroir `training/synthetic_tables.py`) |
+| Modifier l'extraction d'encre / normalisation | `packages/core/src/ink.ts` (+ miroir `training/ink.py`, constantes dans `AGENTS.md`) |
+| Modifier le parsing des temps/statuts | `packages/core/src/parse.ts` (+ tests `parse.test.ts`) |
+| Modifier les règles de cohérence / revue | `packages/core/src/validate.ts`, `packages/core/src/pipeline.ts` |
+| Modifier le schéma JSON | `packages/core/src/types.ts` (+ README « Format JSON », `eval.ts`, tests) |
+| Modifier les labels/hints de l'UI | `apps/web/src/lib/hints.ts`, `apps/web/src/lib/edits.ts`, `components/ScoreCell.tsx` |
+| Modifier le décodage CTC / manifeste | `packages/ocr/src/ctc.ts`, `packages/ocr/src/onnx.ts` |
+| Générer des données / entraîner | `training/` (voir tableau ci-dessous et `training/README.md`) |
+| Évaluer / débugger une image en CLI | `tools/eval.ts`, `tools/run-image.ts`, `tools/node-io.ts` |
+| Vérifier le manifeste de captures | `tools/check-captures.ts` ; spec dans `data/README.md` |
+| Modèles livrés | `apps/web/public/models/` (`manifest.json`, `ultraflash-numeric.onnx`, `ultraflash-names.onnx`) |
+| Fixtures de test / éval par défaut | `fixtures/synthetic/` (6 paires PNG+JSON, voir `fixtures/README.md`) |
+
+### Packages / dossiers
+
+```
+apps/web/                 @hevy/web   Vite + React 19 + TS, worker, styles, public
+packages/core/            @hevy/core  logique pure, zéro DOM (importable Node/navigateur)
+packages/ocr/             @hevy/ocr   CTC + wrapper ONNX (interface OrtLike, web ou node)
+training/                 Python/PyTorch : données synthétiques, modèles, entraînement, export
+tools/                    CLI Node/tsx : eval, run-image, check-captures, copie runtime ORT
+fixtures/synthetic/       Fixtures committées pour tests + eval par défaut
+data/                     Zone de dépôt des vraies captures (images ignorées par git)
+.github/workflows/ci.yml  typecheck + tests + build
+```
+
+### Packages core (ordre d'exécution)
+
+`types.ts` → `image.ts` (utilitaires RGBA/histogrammes) → `layout.ts` → `ink.ts` → `pipeline.ts` (appelle `parse.ts` puis `validate.ts`) → `eval.ts` (métriques). `profile.ts` = constantes de géométrie. `index.ts` exporte tout.
+
+### Training (ordre logique)
+
+`charsets.py` (alphabets) + `textdata.py` (grammaire des chaînes) → `fonts.py` → `ink.py` → `render.py` → `synth_dataset.py` ; `synthetic_tables.py` + `generate_tables.py` pour les tableaux complets ; `model.py` → `train.py` → `export_onnx.py`. `runs/` et `.cache/` sont ignorés.
+
+## Contrats de synchronisation (à ne jamais désynchroniser)
+
+1. **Encre / normalisation** — `packages/core/src/ink.ts` ↔ `training/ink.py` :
+   - `INK_FLOOR = 0.08`, `INK_RANGE = 0.92`, `INK_THRESHOLD = 0.2`, `BBOX_BORDER = 2`
+   - `INPUT_HEIGHT = 32`, largeurs `numeric = 192`, `names = 320`, `PAD_X = 4`, `PAD_Y = 2`
+   - Toute modif d'un côté exige la même côté Python, la régénération des fixtures (`fixtures/README.md`), et le **ré-entraînement** des modèles (sinon la distribution d'entrée change).
+2. **Géométrie de référence** — `packages/core/src/profile.ts` ↔ `training/synthetic_tables.py` : unités « pixels de référence » à l'échelle 1 (table 1024 px, pas de ligne 64, largeur de badge 66, centre badge 116, offsets de colonnes). L'échelle horizontale d'inférence = `rowPitch / referenceRowPitch`.
+3. **Charsets** — source unique : `training/charsets.py`. `train.py` les écrit dans `manifest.json` ; l'inférence les lit **depuis le manifeste** (index 0 = blank CTC, i+1 = `chars[i]`). Ne jamais coder un charset en dur côté TS.
+4. **Fichiers modèles** — `ultraflash-numeric.onnx`, `ultraflash-names.onnx` ; chemins référencés par `manifest.json` et `training/train.py` (`MODEL_FILES`). Un modèle ré-entraîné doit garder la même largeur/hauteur ou le manifeste doit être mis à jour (le core vérifie la taille des crops).
+5. **Schéma JSON** — `schema: 1` dans `packages/core/src/types.ts`. Un changement incompatible = Build majeure (`2.0.0`) + README + tests + `tools/eval.ts`.
+6. **Identité / version** — `package.json`, `apps/web/src/lib/brand.ts` (`APP_VERSION`), `manifest.json` (`modelVersion`), `CHANGELOG.md`. `train.py` lit la version depuis `package.json`.
+
+## Règles métier / invariants
+
+- **Jamais de chiffre inventé** : si la confiance est sous le seuil ou le format invalide, `status` n'est pas `ok` et `ms`/`value` restent `null` ; l'UI le signale dans `review.fields`. Ne pas contourner.
+- `raw` est toujours conservé tel que lu (ou saisi).
+- Confiances par défaut : `numeric = 0.80`, `names = 0.75` (`DEFAULT_THRESHOLDS` dans `pipeline.ts`) ; à recalibrer sur le golden set réel.
+- `bestLap.fastestVisible` = minimum des meilleurs tours valides **parmi les lignes visibles** (jamais prétendre au global sur un crop partiel).
+- Colonnes : `pos` (1..30), `number` (1–3 chiffres, chaîne), `driver` (texte), `result` (`time` | `gap` | `lap_gap` | `status`), `bestLap` (`ok` | `no_lap`). `NC`, `DNF`, `DNS`, `DSQ`, `RET`, `OUT`, `WD`, placeholders `--:--.---`.
+- Validation : positions strictement croissantes (pas de cascade si une ligne intermédiaire est douteuse), écarts non décroissants, time `< 20 s` invraisemblable, best lap hors `[20 s, 10 min]` signalé.
+- Roster (optionnel, `options.roster`) : fuzzy matching seulement pour candidats uniques, noms assez longs, distance bornée ; jamais de réécriture silencieuse (`raw` conservé, `match` documenté).
+- **100 % client** : aucun appel réseau hors fichiers statiques (`models/`, `ort/`, `samples/`). Pas de LLM/VLM au runtime, pas d'OpenCV.js.
+- `Vercel Hobby` = usage non commercial ; le projet n'utilise aucune fonction serverless.
+
+## Commandes utiles
+
+```bash
+npm run dev / build / preview
+npm test                  # 37 tests (Vitest)
+npm run typecheck
+npm run eval              # fixtures/synthetic par défaut ; --dataset <dossier> ; --verbose ; --show-errors N
+npm run run-image -- <image> --session race --debug
+npm run check-data        # valide data/captures.txt
+npm run copy-ort
+python training/generate_tables.py --count N --seed S --out <dir>
+python training/train.py --task numeric|names --steps N ...
+python -m py_compile training/*.py
+```
+
+Windows : si `npm` est bloqué par PowerShell, utiliser `npm.cmd`. Le runtime ORT Web est copié dans `apps/web/public/ort/` (généré, ignoré par git) par `predev`/`prebuild`.
+
+## Processus de Build / commit
+
+- Numéroter les commits : **`Build X.Y.Z — résumé court`**.
+  - `Z` (patch) : correction, doc, refactor sans changement de comportement.
+  - `Y` (mineure) : nouvelle fonctionnalité compatible (ex. fine-tune sur données réelles, nouveau champ optionnel).
+  - `X` (majeure) : rupture (schéma JSON, architecture, profil de layout incompatible).
+- Avant chaque commit : `npm run typecheck`, `npm test`, `npm run build` doivent passer ; si les modèles ont changé, `npm run eval` + test navigateur. Mettre à jour `CHANGELOG.md` (+ version dans les fichiers listés plus haut).
+- **Committer en local, ne jamais `push`** : c'est l'utilisateur qui push (repo `ryno57/Hevy-UltraFlash`).
+- Utiliser `git status` avant de committer ; ne jamais ajouter `data/crops/**` (images réelles), `dist/`, `ort/`, `runs/`, `.cache/`.
+- Un lot = un commit. Éviter les commits fourre-tout.
+
+## Conventions de code
+
+- Un fichier = une responsabilité, viser ≤ ~200 lignes ; si un composant grossit, extraire dans `components/`, `hooks/` ou `lib/`.
+- TS strict, pas de `any` non justifié ; imports par package (`@hevy/core`, `@hevy/ocr`), pas de chemins relatifs entre packages.
+- Composants React : props typées, pas de logique métier lourde (hooks/lib), chaînes UI centralisées dans `lib/hints.ts` quand elles sont réutilisées.
+- CSS : tokens dans `styles/tokens.css`, un fichier par zone (`base`, `layout`, `upload-preview`, `guide`, `results`, `table`, `states`, `responsive`) ; noms de classes parlants.
+- Python : `from __future__ import annotations`, type hints, pas de chemins absolus ; constantes de contrat en tête de module.
+- Tests : co-localisés (`*.test.ts`), fixtures dans `fixtures/synthetic/`. Toute correction de bug mérite un test.
+
+## Pièges connus (vécus)
+
+- Le seuil de détection du badge (distance 45) échoue si un badge rouge est dessiné sur la ligne joueur rouge : **le générateur évite ce cas** ; ne pas le réintroduire.
+- Sur la ligne joueur surlignée, la tuile du meilleur tour reste noire : l'encre du `bestLap` se prend sur une sous-région insérée (6 % x / 8 % y) et son fond local, pas sur le fond de ligne ; le badge s'isole via projections (lignes/colonnes ≥ 35 % du max) + inset 16 % (coins arrondis).
+- Les bordures de cellules contiennent parfois un filet de séparateur : `BBOX_BORDER = 2` les ignore pour le bbox.
+- Les erreurs de layout ne doivent pas lever : renvoyer `review.fields` avec `row: -1, reason: 'layout_not_found'`.
+- Le charset contient des accents et `♥`/`▲` : écrire le manifeste en UTF-8, ne pas le relire avec un encodage Windows ANSI (utiliser Node/Python `utf-8`).
+- Les modèles sont lus avec `?v=<updatedAt>` pour éviter un cache périmé après réentraînement ; le manifeste est fetché en `no-cache`.
+
+## Prochaines étapes (feuille de route)
+
+1. Réception des captures réelles + `data/captures.txt` (et snapshots de résultats si dispo).
+2. Alignement avec les résultats officiels, golden set réel, mesure des métriques réelles (`npm run eval -- --dataset ...`).
+3. Calibration du profil de layout / des seuils de confiance sur captures réelles.
+4. Fine-tune des deux CRNN (+ crops réels vérifiés), puis Build mineure et mise à jour du manifeste.
+5. Optionnel : détection auto du crop, fallback API/CLI Node, profils multi-jeux.

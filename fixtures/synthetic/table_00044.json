@@ -1,0 +1,153 @@
+{
+  "version": 1,
+  "generator": "training/synth_table.py",
+  "seed": 44,
+  "session": "race",
+  "game": "motogp20",
+  "width": 768,
+  "height": 498,
+  "scale": 0.75,
+  "rows": [
+    {
+      "pos": 1,
+      "number": "59",
+      "driver": "britóten25",
+      "result": {
+        "raw": "08:15.890",
+        "kind": "time"
+      },
+      "bestLap": {
+        "raw": "--:--.---",
+        "status": "no_lap",
+        "fastest": false
+      }
+    },
+    {
+      "pos": 2,
+      "number": "95",
+      "driver": "Zoltán",
+      "result": {
+        "raw": "+0.285",
+        "kind": "gap"
+      },
+      "bestLap": {
+        "raw": "01:33.003",
+        "status": "ok",
+        "fastest": false
+      }
+    },
+    {
+      "pos": 3,
+      "number": "88",
+      "driver": "Pablox",
+      "result": {
+        "raw": "+2.212",
+        "kind": "gap"
+      },
+      "bestLap": {
+        "raw": "01:32.066",
+        "status": "ok",
+        "fastest": true
+      }
+    },
+    {
+      "pos": 4,
+      "number": "45",
+      "driver": "François",
+      "result": {
+        "raw": "+3.158",
+        "kind": "gap"
+      },
+      "bestLap": {
+        "raw": "01:33.834",
+        "status": "ok",
+        "fastest": false
+      }
+    },
+    {
+      "pos": 5,
+      "number": "79",
+      "driver": "Twoprobra_37",
+      "result": {
+        "raw": "+7.010",
+        "kind": "gap"
+      },
+      "bestLap": {
+        "raw": "01:33.973",
+        "status": "ok",
+        "fastest": false
+      }
+    },
+    {
+      "pos": 6,
+      "number": "6",
+      "driver": "Àlex",
+      "result": {
+        "raw": "+7.747",
+        "kind": "gap"
+      },
+      "bestLap": {
+        "raw": "01:33.989",
+        "status": "ok",
+        "fastest": false
+      }
+    },
+    {
+      "pos": 7,
+      "number": "36",
+      "driver": "lothevy",
+      "result": {
+        "raw": "+8.439",
+        "kind": "gap"
+      },
+      "bestLap": {
+        "raw": "01:34.504",
+        "status": "ok",
+        "fastest": false
+      }
+    },
+    {
+      "pos": 8,
+      "number": "21",
+      "driver": "Il Capitano",
+      "result": {
+        "raw": "+9.429",
+        "kind": "gap"
+      },
+      "bestLap": {
+        "raw": "01:34.738",
+        "status": "ok",
+        "fastest": false
+      }
+    },
+    {
+      "pos": 9,
+      "number": "2",
+      "driver": "Müller",
+      "result": {
+        "raw": "+12.499",
+        "kind": "gap"
+      },
+      "bestLap": {
+        "raw": "01:34.598",
+        "status": "ok",
+        "fastest": false
+      }
+    },
+    {
+      "pos": 10,
+      "number": "29",
+      "driver": "Sofia",
+      "result": {
+        "raw": "+15.478",
+        "kind": "gap"
+      },
+      "bestLap": {
+        "raw": "01:35.115",
+        "status": "ok",
+        "fastest": false
+      }
+    }
+  ],
+  "file": "table_00044.png"
+}

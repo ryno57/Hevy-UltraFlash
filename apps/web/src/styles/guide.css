@@ -1,0 +1,103 @@
+/* ------------------------------------------------------------------ */
+/* Crop guide                                                          */
+/* ------------------------------------------------------------------ */
+.guide-body {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  gap: 16px;
+  align-items: center;
+}
+
+.guide-figure {
+  position: relative;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background: #05070b;
+  line-height: 0;
+}
+
+.guide-figure img {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.guide-frame {
+  position: absolute;
+  inset: 6px;
+  border: 1.5px dashed rgba(56, 211, 159, 0.85);
+  border-radius: 7px;
+}
+
+.guide-caption {
+  position: absolute;
+  left: 10px;
+  bottom: 9px;
+  line-height: 1.2;
+  font-size: 10.5px;
+  font-weight: 650;
+  color: #d6fbe9;
+  background: rgba(5, 12, 10, 0.82);
+  border: 1px solid rgba(56, 211, 159, 0.3);
+  padding: 3px 8px;
+  border-radius: 999px;
+}
+
+.guide-rules {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.guide-rules h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 4px;
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.rule-include {
+  color: var(--green);
+}
+.rule-exclude {
+  color: #ff8e97;
+}
+
+.guide-rules ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.guide-rules li {
+  position: relative;
+  padding-left: 13px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: #c2c9d6;
+}
+
+.guide-rules li::before {
+  content: '';
+  position: absolute;
+  left: 1px;
+  top: 0.58em;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--muted-2);
+}
+
+.guide-rules li strong {
+  color: #eef1f6;
+  font-weight: 650;
+}
+

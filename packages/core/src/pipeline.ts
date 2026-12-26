@@ -1,0 +1,149 @@
+import { INPUT_WIDTHS, extractCellInk } from './ink';
+import { detectLayout } from './layout';
+import {
+  parseBestLap,
+  parseDriver,
+  parseNumber,
+  parsePosition,
+  parseResult,
+} from './parse';
+import type {
+  CellKind,
+  DetectionThresholds,
+  InkCrop,
+  PipelineOptions,
+  PipelineResult,
+  PreparedCell,
+  Recognition,
+  RecognizeBatch,
+  RGBAImage,
+  ScoreboardResult,
+  ScoreboardRow,
+  Session,
+} from './types';
+import { CELL_KINDS } from './types';
+import { regionMedianRgb } from './image';
+import { validateScoreboard } from './validate';
+
+export const DEFAULT_THRESHOLDS: DetectionThresholds = {
+  numericConfidence: 0.8,
+  nameConfidence: 0.75,
+};
+
+const now = (): number =>
+  typeof performance !== 'undefined' && typeof performance.now === 'function'
+    ? performance.now()
+    : Date.now();
+
+const EMPTY_RECOGNITION: Recognition = { text: '', confidence: 0, minConfidence: 0 };
+
+/**
+ * Full inference pipeline: layout → per-cell ink → batched OCR → parsing →
+ * validation. The heavy OCR step is injected as `recognize`, making this
+ * module pure and testable with fakes.
+ */
+export async function recognizeScoreboard(
+  image: RGBAImage,
+  recognize: RecognizeBatch,
+  options: PipelineOptions = {},
+): Promise<PipelineResult> {
+  const t0 = now();
+  const thresholds: DetectionThresholds = { ...DEFAULT_THRESHOLDS, ...(options.thresholds ?? {}) };
+  const session: Session = options.session ?? null;
+  const layout = detectLayout(image, options.profile);
+  const tLayout = now();
+
+  if (!layout.ok || layout.rows.length === 0) {
+    const scoreboard: ScoreboardResult = {
+      schema: 1,
+      session,
+      rows: [],
+      review: {
+        needed: true,
+        fields: [{ row: -1, field: 'pos', reason: 'layout_not_found' }],
+      },
+    };
+    const tEnd = now();
+    return {
+      scoreboard,
+      layout,
+      cells: [],
+      timingsMs: { layout: tLayout - t0, ink: 0, ocr: 0, total: tEnd - t0 },
+    };
+  }
+
+  // 1) Per-cell ink extraction.
+  const prepared: PreparedCell[] = [];
+  const stepX = Math.max(1, Math.floor(image.width / 256));
+  for (const row of layout.rows) {
+    const rowBg = regionMedianRgb(image, 0, row.top, image.width, row.bottom, stepX, 1);
+    for (const kind of CELL_KINDS) {
+      const task = kind === 'driver' ? 'names' : 'numeric';
+      const crop: InkCrop = extractCellInk(
+        image,
+        row.cells[kind],
+        kind,
+        rowBg,
+        INPUT_WIDTHS[task],
+      );
+      prepared.push({ row: row.index, kind, task, crop, box: row.cells[kind] });
+    }
+  }
+  const tInk = now();
+
+  // 2) Batched OCR: one call per task, both run concurrently.
+  const numericCells = prepared.filter((c) => c.task === 'numeric' && !c.crop.empty);
+  const nameCells = prepared.filter((c) => c.task === 'names' && !c.crop.empty);
+  const [numericResults, nameResults] = await Promise.all([
+    numericCells.length > 0
+      ? recognize('numeric', numericCells.map((c) => c.crop))
+      : Promise.resolve([] as Recognition[]),
+    nameCells.length > 0
+      ? recognize('names', nameCells.map((c) => c.crop))
+      : Promise.resolve([] as Recognition[]),
+  ]);
+  if (numericResults.length !== numericCells.length || nameResults.length !== nameCells.length) {
+    throw new Error('Recognizer returned an unexpected number of results');
+  }
+  const recByCell = new Map<string, Recognition>();
+  const key = (row: number, kind: CellKind) => `${row}:${kind}`;
+  numericCells.forEach((c, i) => recByCell.set(key(c.row, c.kind), numericResults[i]));
+  nameCells.forEach((c, i) => recByCell.set(key(c.row, c.kind), nameResults[i]));
+  const tOcr = now();
+
+  // 3) Parse every cell into typed fields.
+  const rows: ScoreboardRow[] = layout.rows.map((rowGeo) => {
+    const index = rowGeo.index;
+    const get = (kind: CellKind): Recognition => recByCell.get(key(index, kind)) ?? EMPTY_RECOGNITION;
+
+    const posRec = get('pos');
+    const numberRec = get('number');
+    const driverRec = get('driver');
+    const resultRec = get('result');
+    const bestLapRec = get('bestLap');
+
+    return {
+      index,
+      pos: parsePosition(posRec.text, posRec.confidence, thresholds.numericConfidence),
+      number: parseNumber(numberRec.text, numberRec.confidence, thresholds.numericConfidence),
+      driver: parseDriver(driverRec.text, driverRec.confidence, thresholds.nameConfidence, options.roster),
+      result: parseResult(resultRec.text, resultRec.confidence, thresholds.numericConfidence),
+      bestLap: parseBestLap(bestLapRec.text, bestLapRec.confidence, thresholds.numericConfidence),
+    };
+  });
+
+  const scoreboard = validateScoreboard(rows, session);
+  const tEnd = now();
+
+  return {
+    scoreboard,
+    layout,
+    cells: prepared,
+    timingsMs: {
+      layout: tLayout - t0,
+      ink: tInk - tLayout,
+      ocr: tOcr - tInk,
+      total: tEnd - t0,
+    },
+  };
+}

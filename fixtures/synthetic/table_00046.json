@@ -1,0 +1,111 @@
+{
+  "version": 1,
+  "generator": "training/synth_table.py",
+  "seed": 46,
+  "session": "race",
+  "game": "motogp24",
+  "width": 1434,
+  "height": 661,
+  "scale": 1.4,
+  "rows": [
+    {
+      "pos": 1,
+      "number": "79",
+      "driver": "vajayste-ga",
+      "result": {
+        "raw": "12:58.557",
+        "kind": "time"
+      },
+      "bestLap": {
+        "raw": "01:36.078",
+        "status": "ok",
+        "fastest": true
+      }
+    },
+    {
+      "pos": 2,
+      "number": "92",
+      "driver": "Javier",
+      "result": {
+        "raw": "+0.084",
+        "kind": "gap"
+      },
+      "bestLap": {
+        "raw": "01:37.183",
+        "status": "ok",
+        "fastest": false
+      }
+    },
+    {
+      "pos": 3,
+      "number": "91",
+      "driver": "Øyvind",
+      "result": {
+        "raw": "+2.048",
+        "kind": "gap"
+      },
+      "bestLap": {
+        "raw": "01:37.818",
+        "status": "ok",
+        "fastest": false
+      }
+    },
+    {
+      "pos": 4,
+      "number": "87",
+      "driver": "Bunny ▲",
+      "result": {
+        "raw": "+4.822",
+        "kind": "gap"
+      },
+      "bestLap": {
+        "raw": "01:38.618",
+        "status": "ok",
+        "fastest": false
+      }
+    },
+    {
+      "pos": 5,
+      "number": "41",
+      "driver": "Péterminátor",
+      "result": {
+        "raw": "+6.008",
+        "kind": "gap"
+      },
+      "bestLap": {
+        "raw": "01:38.719",
+        "status": "ok",
+        "fastest": false
+      }
+    },
+    {
+      "pos": 6,
+      "number": "9",
+      "driver": "Sashatosky78",
+      "result": {
+        "raw": "+14.780",
+        "kind": "gap"
+      },
+      "bestLap": {
+        "raw": "01:39.261",
+        "status": "ok",
+        "fastest": false
+      }
+    },
+    {
+      "pos": 7,
+      "number": "97",
+      "driver": "LeBaronRouge",
+      "result": {
+        "raw": "+22.988",
+        "kind": "gap"
+      },
+      "bestLap": {
+        "raw": "01:40.485",
+        "status": "ok",
+        "fastest": false
+      }
+    }
+  ],
+  "file": "table_00046.png"
+}

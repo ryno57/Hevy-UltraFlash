@@ -1,0 +1,181 @@
+{
+  "version": 1,
+  "generator": "training/synth_table.py",
+  "seed": 47,
+  "session": "quali",
+  "game": "motogp20",
+  "width": 922,
+  "height": 713,
+  "scale": 0.9,
+  "rows": [
+    {
+      "pos": 1,
+      "number": "46",
+      "driver": "AdrianShadow",
+      "result": {
+        "raw": "01:33.733",
+        "kind": "time"
+      },
+      "bestLap": {
+        "raw": "01:38.321",
+        "status": "ok",
+        "fastest": true
+      }
+    },
+    {
+      "pos": 2,
+      "number": "69",
+      "driver": "Luste",
+      "result": {
+        "raw": "+0.156",
+        "kind": "gap"
+      },
+      "bestLap": {
+        "raw": "01:39.184",
+        "status": "ok",
+        "fastest": false
+      }
+    },
+    {
+      "pos": 3,
+      "number": "73",
+      "driver": "Rikko Xxtwo",
+      "result": {
+        "raw": "+0.735",
+        "kind": "gap"
+      },
+      "bestLap": {
+        "raw": "01:39.019",
+        "status": "ok",
+        "fastest": false
+      }
+    },
+    {
+      "pos": 4,
+      "number": "6",
+      "driver": "Pablo",
+      "result": {
+        "raw": "+1.087",
+        "kind": "gap"
+      },
+      "bestLap": {
+        "raw": "01:39.976",
+        "status": "ok",
+        "fastest": false
+      }
+    },
+    {
+      "pos": 5,
+      "number": "62",
+      "driver": "Weiß",
+      "result": {
+        "raw": "+1.677",
+        "kind": "gap"
+      },
+      "bestLap": {
+        "raw": "01:39.722",
+        "status": "ok",
+        "fastest": false
+      }
+    },
+    {
+      "pos": 6,
+      "number": "40",
+      "driver": "tiktok ema2over",
+      "result": {
+        "raw": "+2.706",
+        "kind": "gap"
+      },
+      "bestLap": {
+        "raw": "01:40.310",
+        "status": "ok",
+        "fastest": false
+      }
+    },
+    {
+      "pos": 7,
+      "number": "51",
+      "driver": "Fadlur",
+      "result": {
+        "raw": "+3.202",
+        "kind": "gap"
+      },
+      "bestLap": {
+        "raw": "01:40.243",
+        "status": "ok",
+        "fastest": false
+      }
+    },
+    {
+      "pos": 8,
+      "number": "34",
+      "driver": "Trail Brake",
+      "result": {
+        "raw": "+3.680",
+        "kind": "gap"
+      },
+      "bestLap": {
+        "raw": "01:40.842",
+        "status": "ok",
+        "fastest": false
+      }
+    },
+    {
+      "pos": 9,
+      "number": "94",
+      "driver": "Sora",
+      "result": {
+        "raw": "+4.772",
+        "kind": "gap"
+      },
+      "bestLap": {
+        "raw": "01:40.774",
+        "status": "ok",
+        "fastest": false
+      }
+    },
+    {
+      "pos": 10,
+      "number": "67",
+      "driver": "lothevy",
+      "result": {
+        "raw": "+5.173",
+        "kind": "gap"
+      },
+      "bestLap": {
+        "raw": "01:41.312",
+        "status": "ok",
+        "fastest": false
+      }
+    },
+    {
+      "pos": 11,
+      "number": "29",
+      "driver": "Błażej",
+      "result": {
+        "raw": "+5.591",
+        "kind": "gap"
+      },
+      "bestLap": {
+        "raw": "01:41.373",
+        "status": "ok",
+        "fastest": false
+      }
+    },
+    {
+      "pos": 12,
+      "number": "78",
+      "driver": "Dvořák",
+      "result": {
+        "raw": "+6.027",
+        "kind": "gap"
+      },
+      "bestLap": {
+        "raw": "01:41.763",
+        "status": "ok",
+        "fastest": false
+      }
+    }
+  ],
+  "file": "table_00047.png"
+}

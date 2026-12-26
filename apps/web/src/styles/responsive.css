@@ -1,0 +1,75 @@
+/* ------------------------------------------------------------------ */
+/* Responsive                                                          */
+/* ------------------------------------------------------------------ */
+@media (max-width: 1120px) {
+  .workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .hero {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 16px;
+  }
+  .steps {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 760px) {
+  .topbar {
+    padding: 11px 16px;
+  }
+  .brand-sub {
+    display: none;
+  }
+  .local-pill {
+    display: none;
+  }
+  .page {
+    padding: 22px 16px 8px;
+  }
+  .hero h1 {
+    font-size: 30px;
+  }
+  .hero p {
+    font-size: 13.5px;
+  }
+  .card {
+    padding: 16px;
+    border-radius: 16px;
+  }
+  .dropzone {
+    padding: 22px 12px 20px;
+  }
+  .dropzone-title {
+    font-size: 16.5px;
+  }
+  .guide-body {
+    grid-template-columns: 1fr;
+  }
+  .guide-figure {
+    max-width: 420px;
+  }
+  .results-head {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .results-tools {
+    justify-content: space-between;
+  }
+  .site-footer {
+    padding: 16px;
+    flex-direction: column;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}

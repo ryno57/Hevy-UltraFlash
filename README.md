@@ -1,0 +1,172 @@
+# Hevy — UltraFlash
+
+**Hevy** est une IA de lecture de classements MotoGP (MotoGP 24 / MotoGP 20) qui tourne **entièrement dans ton navigateur**. Son premier modèle, **UltraFlash**, est taillé pour la vitesse et la légèreté : deux mini-réseaux CRNN (~1,8 Mo au total), zéro serveur, zéro LLM.
+
+Dépose une capture **déjà recadrée** (colonne position → meilleur tour) : Hevy en sort un JSON propre avec positions, numéros, pilotes, temps/écarts/statuts (`NC`, `DNF`…), meilleurs tours et tour le plus rapide, plus une interface de revue et des exports JSON/CSV.
+
+- **100 % local** : décodage, géométrie, extraction d'encre, OCR et validation dans un Web Worker. Aucune image n'est envoyée.
+- **Ultra-léger** : les modèles pèsent moins de 2 Mo ; le runtime WASM (~3,9 Mo gzip) et les modèles sont mis en cache après le premier chargement.
+- **Prudent par design** : un chiffre douteux n'est jamais inventé — il passe en `low_confidence` et apparaît dans la liste des points à vérifier.
+- **Hébergement statique** : prévu pour Vercel Hobby (aucune fonction serverless, aucun coût de calcul).
+
+> **Build 1.0.0** : toute la chaîne est fonctionnelle et testée. Les modèles livrés sont la version **UltraFlash v1**, entraînée pour l'instant sur des **tableaux synthétiques** imitant le HUD. La prochaine étape est la mesure + le fine-tune sur tes **vraies captures** (voir plus bas).
+
+---
+
+## Démarrage rapide
+
+Pré-requis : Node.js ≥ 20, npm. Python ≥ 3.10 uniquement pour l'entraînement.
+
+```bash
+npm install
+npm run dev        # http://localhost:5173
+```
+
+- Sur Windows/PowerShell, si `npm` est bloqué par la politique d'exécution, utilise `npm.cmd`.
+- `npm run dev` / `npm run build` copient automatiquement le runtime WASM dans `apps/web/public/ort/` (voir `tools/copy-ort.mjs`).
+- Clique sur **Exemple course** ou **Exemple qualifs**, ou colle une capture avec **Ctrl+V**.
+
+| Commande | Rôle |
+|---|---|
+| `npm run dev` / `build` / `preview` | Développement, build statique (`apps/web/dist`), prévisualisation |
+| `npm test` | Tests unitaires (parseurs, CTC, layout/encre sur fixtures, orchestration) |
+| `npm run typecheck` | TypeScript strict |
+| `npm run eval` | Évalue les modèles sur `fixtures/synthetic` (ou `--dataset <dossier>`) |
+| `npm run check-data` | Vérifie `data/captures.txt` (fichiers, dimensions, URLs, sessions) |
+| `npm run run-image -- <image.png> --session race --debug` | Passe une image seule et affiche le JSON |
+| `npm run copy-ort` | Copie manuelle du runtime ONNX Runtime Web |
+
+Pour le développement IA (Python) : `pip install -r training/requirements.txt`, puis voir [`training/README.md`](training/README.md).
+
+---
+
+## Ce qui fonctionne déjà
+
+| Brique | Détail |
+|---|---|
+| **Import** | Glisser-déposer, sélecteur, collage Ctrl+V, 2 exemples intégrés, guide de cadrage visuel |
+| **Layout** | Lignes détectées par activité de l'encre, ancrage sur la colonne des badges, colonnes à l'échelle du pas de ligne — testé de 768 à 1536 px et 7 à 12 lignes |
+| **Encre** | Fond local par cellule : ligne joueur rouge, textes orange/rouge, badges clairs ou foncés, tuile noire du meilleur tour |
+| **OCR** | `ultraflash-numeric.onnx` (positions, n° de badge, temps, écarts, statuts) + `ultraflash-names.onnx` (pilotes, accents, `♥`, `▲`), un batch par tâche, CTC glouton avec confiance |
+| **Parsing** | `mm:ss.mmm`, `h:mm:ss.mmm`, virgule/point, `+S.mmm`, `+M:SS.mmm`, `+1LAP`, `NC/DNF/DNS/DSQ/DQ/RET/OUT/WD`, placeholder `--:--.---` |
+| **Validation** | Seuils de confiance, positions strictement croissantes, écarts non décroissants, `fastestVisible` = plus petit tour valide visible, plages plausibles, liste de points à revoir |
+| **Revue** | Tableau éditable, statuts visuels par cellule, overlay des zones lues, cohérence recalculée à chaque frappe |
+| **Export** | JSON (copier/télécharger), CSV, la même donnée peut servir de base d'annotation |
+
+### Format JSON
+
+```json
+{
+  "schema": 1,
+  "session": "race",
+  "rows": [{
+    "index": 0,
+    "pos":    { "value": 1, "raw": "1", "confidence": 0.999, "status": "ok" },
+    "number": { "value": "86", "raw": "86", "confidence": 0.998, "status": "ok" },
+    "driver": { "value": "Fadlur", "raw": "Fadlur", "confidence": 0.97, "status": "ok", "match": null },
+    "result": { "raw": "14:51.623", "kind": "time", "ms": 891623, "confidence": 0.995, "status": "ok" },
+    "bestLap": { "raw": "01:36.759", "ms": 96759, "status": "ok", "confidence": 0.99, "fastestVisible": true }
+  }],
+  "review": { "needed": false, "fields": [] }
+}
+```
+
+- `result.kind` : `time` (temps absolu : total de course ou pole selon la session), `gap`, `lap_gap`, `status` (`code: "nc" | "dnf" | "no_time" | …`), `empty`, `unknown`.
+- `status` : `ok` | `low_confidence` | `invalid` | `empty` — `ms` / `value` restent `null` dès que le statut n'est pas `ok`.
+- `bestLap.status` : `ok` | `no_lap` (placeholder `--:--.---`) | `low_confidence` | `invalid` | `empty`.
+- `fastestVisible` = plus petit temps valide parmi les lignes visibles ; une capture partielle ne prétend pas au tour le plus rapide global.
+- `review.fields` : `{row, field, reason}` ; `row: -1` = layout non détecté.
+
+---
+
+## Architecture
+
+```
+Capture croppée
+   ▼  apps/web/src/worker.ts (Web Worker)
+[1] Layout déterministe        packages/core/src/layout.ts
+[2] Encre par cellule          packages/core/src/ink.ts
+[3] OCR batch ONNX             packages/ocr/src/onnx.ts + apps/web/public/models
+[4] Parsing + validation       packages/core/src/parse.ts, validate.ts
+[5] JSON + revue éditable      apps/web (React)
+```
+
+```
+apps/web/                 UI Vite + React + TS (components, hooks, lib, styles, worker)
+packages/core/            schéma, profils, layout, encre, parsing, validation, éval (zéro DOM)
+packages/ocr/             CTC, wrapper ONNX agnostique web/node
+training/                 générateur synthétique, entraînement, export ONNX (Python/PyTorch)
+tools/                    CLI : run-image, eval, check-data, copie du runtime ORT
+fixtures/synthetic/       6 captures + labels synthétiques commités pour les tests
+data/                     manifeste captures.txt + dossiers pour tes données réelles
+AGENTS.md                 carte du projet pour les futures sessions (à lire en premier)
+CHANGELOG.md              historique des Builds
+```
+
+### Modèles UltraFlash v1
+
+| Tâche | Architecture | Params | Entrée | Fichier | Taille |
+|---|---|---|---|---|---|
+| `numeric` | 4 conv + pool → BiGRU(96) → FC(41) | 213 785 | `1×32×192` | `ultraflash-numeric.onnx` | 839 Ko |
+| `names` | 4 conv + pool → BiGRU(96) → FC(209) | 246 209 | `1×32×320` | `ultraflash-names.onnx` | 966 Ko |
+
+Entraînement **100 % synthétique** (crops rendus couleur → même transformation d'encre que le TS → flou/JPEG/échelle/bruit/couleurs/polices). Le manifeste (`apps/web/public/models/manifest.json`) embarque engine/modèle/version, les charsets et les dimensions d'entrée.
+
+#### Résultats synthétiques v1 (pas encore la précision réelle)
+
+Pipeline complet, 20 tableaux synthétiques / 199 lignes :
+
+| Champ | Exact | Abstention / revue | Erreur acceptée | Couverture |
+|---|---|---|---|---|
+| Position | 97,5 % | 2,5 % | 0 | 97,5 % |
+| Numéro | 98,0 % | 2,0 % | 0 | 98,0 % |
+| Pilote | 99,5 % | 0 % | 1 (`Tom` → `Tor`) | 100 % |
+| Résultat / écart / statut | 100 % | 0 % | 0 | 100 % |
+| Meilleur tour | 100 % | 0 % | 0 | 100 % |
+
+- **Lignes 100 % exactes** : 189 / 199 (95 %). Latence pipeline ~150 ms en moyenne en Node sur ce PC (hors chargement des modèles) ; ~170 ms dans le navigateur pour l'exemple course, une fois le moteur prêt.
+- Les seules erreurs sur les champs numériques sont des **abstentions** (raw correct mais confiance sous le seuil, souvent sur la ligne joueur rouge) — aucune erreur silencieuse acceptée.
+- Robustesse testée en synthétique (JPEG q55, redimensionnement 85 %) : aucune erreur acceptée, un peu plus d'abstentions.
+- **Prochaine étape** : remesurer ces chiffres sur de vraies captures MotoGP, puis fine-tune + calibration des seuils.
+
+---
+
+## Déposer tes données réelles
+
+Tout est décrit dans [`data/README.md`](data/README.md) :
+
+1. Recadre chaque capture selon la spec (position → meilleur tour, toutes les lignes, sans panneau pilote/drapeaux/écuries).
+2. Dépose les images dans `data/crops/motogp24/` et `data/crops/motogp20/`.
+3. Remplis `data/captures.txt` : `fichier | jeu | session | url_resultats | notes`.
+4. Lance `npm run check-data`.
+5. Idéalement, garde un snapshot des pages de résultats dans `data/results/`.
+
+Les images restent **hors git** (ignorées). Ensuite : alignement avec les résultats officiels, golden set réel, calibration du profil de layout et des seuils, fine-tune des modèles. Les captures modifiées par IA sont bienvenues comme **stock de robustesse séparé** (`synth-ia`), jamais dans le golden set réel.
+
+---
+
+## Déploiement Vercel (statique)
+
+`vercel.json` est prêt : framework Vite, build `npm run build`, sortie `apps/web/dist`. Aucune variable d'environnement, aucune fonction serverless. Les modèles/runtime/exemples sont servis statiquement avec cache.
+
+Limites Vercel Hobby : usage **personnel non commercial**, 100 Go de transfert/mois. Le premier chargement télécharge le runtime WASM (~3,9 Mo gzip), les modèles (~1 Mo gzip) et les exemples ; ensuite le navigateur les met en cache.
+
+---
+
+## Limites connues / feuille de route
+
+- **Modèles synthétiques** : la vraie police MotoGP, les vrais badges et la compression des captures n'ont pas encore été vus. Les seuils restent conservateurs et l'UI signale les doutes.
+- **Cadrage volontairement manuel** : un guide et un exemple sont fournis ; une capture non recadrée ou trop serrée déclenche « Tableau non détecté » plutôt qu'un résultat faux.
+- **Lignes partielles** : une ligne coupée en haut/bas est ignorée (détection basée sur les badges) ; inclure toutes les lignes dans le crop.
+- **Hors périmètre** : drapeaux, écuries, panneau pilote (éliminés par le cadrage), inférence de session (métadonnée optionnelle), emojis/glyphes non latins (seuls `♥` et `▲` sont couverts).
+- **Prochaines étapes** : ingestion du manifeste + résultats officiels, golden set réel, fine-tune, calibration des seuils, éventuellement détection auto du crop et API/CLI Node.
+
+---
+
+## Notes techniques
+
+- **Sans OpenCV** : image traitée en TypeScript pur (histogrammes médians, projections, distance couleur) pour rester léger.
+- **Synchronisation TS ↔ Python** : constantes d'encre, normalisation et géométrie de référence sont dupliquées volontairement (inférence vs entraînement) et documentées dans `AGENTS.md` ; toute modif doit être faite des deux côtés + tests/retrain.
+- **Polices** : aucune police distribuée. L'entraînement utilise `training/fonts/` (polices libres) puis quelques polices système proches.
+- **Confidentialité** : aucune télémétrie, aucun appel réseau hors chargement des fichiers statiques du site.
+- **Tests** : `parse.test.ts`, `layout.test.ts` (géométrie + encre sur 6 fixtures), `pipeline.test.ts` (orchestration, abstention, layout inconnu), `ctc.test.ts` — 37 tests.

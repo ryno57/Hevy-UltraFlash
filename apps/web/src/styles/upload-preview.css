@@ -1,0 +1,223 @@
+/* ------------------------------------------------------------------ */
+/* Upload                                                              */
+/* ------------------------------------------------------------------ */
+.dropzone {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 28px 18px 26px;
+  border-radius: 16px;
+  border: 1.5px dashed rgba(255, 255, 255, 0.17);
+  background:
+    radial-gradient(420px 180px at 50% 0%, rgba(255, 91, 31, 0.11), transparent 72%),
+    rgba(0, 0, 0, 0.16);
+  cursor: pointer;
+  transition: border-color 0.18s ease, background 0.18s ease, transform 0.18s ease;
+}
+
+.dropzone:hover,
+.dropzone.drag-active {
+  border-color: rgba(255, 91, 31, 0.7);
+  background:
+    radial-gradient(420px 200px at 50% 0%, rgba(255, 91, 31, 0.2), transparent 72%),
+    rgba(0, 0, 0, 0.2);
+}
+
+.dropzone.drag-active {
+  transform: scale(1.006);
+}
+
+.dropzone.is-busy {
+  cursor: progress;
+  border-color: rgba(255, 176, 32, 0.55);
+}
+
+.dropzone-icon {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 16px;
+  background: var(--accent-soft);
+  border: 1px solid rgba(255, 91, 31, 0.28);
+  color: var(--accent-2);
+  margin-bottom: 13px;
+}
+
+.dropzone-title {
+  font-weight: 750;
+  font-size: 18px;
+  letter-spacing: -0.02em;
+}
+
+.dropzone-sub {
+  margin-top: 5px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.dropzone-cta {
+  margin-top: 14px;
+  padding: 7px 15px;
+  border-radius: 999px;
+  background: #f4f6fa;
+  color: #0c0f15;
+  font-weight: 700;
+  font-size: 12.5px;
+}
+
+.samples-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 13px;
+}
+
+.samples-buttons {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+/* ------------------------------------------------------------------ */
+/* Preview                                                             */
+/* ------------------------------------------------------------------ */
+.preview-card .card-head {
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.preview-frame {
+  position: relative;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #04060a;
+  border: 1px solid var(--border);
+  line-height: 0;
+}
+
+.preview-frame img {
+  display: block;
+  width: 100%;
+  height: auto;
+  user-select: none;
+}
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.ov-box {
+  position: absolute;
+  border: 1.5px solid transparent;
+  border-radius: 3px;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.ov-ok {
+  border-color: rgba(56, 211, 159, 0.55);
+  background: rgba(56, 211, 159, 0.045);
+}
+
+.ov-flagged {
+  border-color: rgba(255, 176, 32, 0.95);
+  background: rgba(255, 176, 32, 0.13);
+}
+
+.ov-fastest {
+  border-color: rgba(255, 91, 31, 0.95);
+  background: rgba(255, 91, 31, 0.09);
+}
+
+.timings {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 11px;
+}
+
+.timing-chip {
+  font-size: 11.5px;
+  color: var(--muted);
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-variant-numeric: tabular-nums;
+}
+
+.timing-total {
+  color: var(--green);
+  border-color: rgba(56, 211, 159, 0.28);
+  background: var(--green-soft);
+  font-weight: 650;
+}
+
+.preview-warning {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 9px;
+  font-size: 12px;
+  color: #ffc657;
+  line-height: 1.4;
+}
+
+.preview-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  min-height: 190px;
+  padding: 24px;
+  border-radius: 14px;
+  border: 1px dashed var(--border);
+  background: rgba(0, 0, 0, 0.12);
+  color: var(--muted);
+}
+
+.preview-empty p {
+  margin: 6px 0 0;
+  font-size: 13px;
+}
+
+.preview-empty p.muted {
+  margin-top: 3px;
+}
+
+.preview-empty-art {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: center;
+  margin-bottom: 14px;
+  opacity: 0.85;
+}
+
+.preview-empty-art span {
+  height: 7px;
+  border-radius: 99px;
+  background: linear-gradient(90deg, rgba(255, 91, 31, 0.45), rgba(255, 176, 32, 0.2));
+}
+.preview-empty-art span:nth-child(1) {
+  width: 34px;
+  margin-left: -56px;
+  opacity: 0.7;
+}
+.preview-empty-art span:nth-child(2) {
+  width: 86px;
+}
+.preview-empty-art span:nth-child(3) {
+  width: 62px;
+  margin-left: 34px;
+  opacity: 0.75;
+}
+

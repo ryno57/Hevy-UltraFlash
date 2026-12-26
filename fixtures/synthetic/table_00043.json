@@ -1,0 +1,181 @@
+{
+  "version": 1,
+  "generator": "training/synth_table.py",
+  "seed": 43,
+  "session": "quali",
+  "game": "motogp24",
+  "width": 1024,
+  "height": 792,
+  "scale": 1.0,
+  "rows": [
+    {
+      "pos": 1,
+      "number": "83",
+      "driver": "Rider_01",
+      "result": {
+        "raw": "01:49.379",
+        "kind": "time"
+      },
+      "bestLap": {
+        "raw": "01:33.011",
+        "status": "ok",
+        "fastest": false
+      }
+    },
+    {
+      "pos": 2,
+      "number": "93",
+      "driver": "Baptiste",
+      "result": {
+        "raw": "+0.448",
+        "kind": "gap"
+      },
+      "bestLap": {
+        "raw": "01:33.741",
+        "status": "ok",
+        "fastest": false
+      }
+    },
+    {
+      "pos": 3,
+      "number": "43",
+      "driver": "Il Capitano",
+      "result": {
+        "raw": "+0.527",
+        "kind": "gap"
+      },
+      "bestLap": {
+        "raw": "01:33.137",
+        "status": "ok",
+        "fastest": false
+      }
+    },
+    {
+      "pos": 4,
+      "number": "68",
+      "driver": "Pole Position",
+      "result": {
+        "raw": "+0.938",
+        "kind": "gap"
+      },
+      "bestLap": {
+        "raw": "01:33.288",
+        "status": "ok",
+        "fastest": false
+      }
+    },
+    {
+      "pos": 5,
+      "number": "86",
+      "driver": "Fast Fred",
+      "result": {
+        "raw": "+1.482",
+        "kind": "gap"
+      },
+      "bestLap": {
+        "raw": "01:34.018",
+        "status": "ok",
+        "fastest": false
+      }
+    },
+    {
+      "pos": 6,
+      "number": "90",
+      "driver": "Marco_Rossi46",
+      "result": {
+        "raw": "+1.724",
+        "kind": "gap"
+      },
+      "bestLap": {
+        "raw": "01:33.586",
+        "status": "ok",
+        "fastest": false
+      }
+    },
+    {
+      "pos": 7,
+      "number": "57",
+      "driver": "Ace",
+      "result": {
+        "raw": "+2.029",
+        "kind": "gap"
+      },
+      "bestLap": {
+        "raw": "01:32.802",
+        "status": "ok",
+        "fastest": true
+      }
+    },
+    {
+      "pos": 8,
+      "number": "22",
+      "driver": "Shatonemaxvy",
+      "result": {
+        "raw": "+2.503",
+        "kind": "gap"
+      },
+      "bestLap": {
+        "raw": "01:34.244",
+        "status": "ok",
+        "fastest": false
+      }
+    },
+    {
+      "pos": 9,
+      "number": "17",
+      "driver": "Zed_",
+      "result": {
+        "raw": "+2.904",
+        "kind": "gap"
+      },
+      "bestLap": {
+        "raw": "01:34.060",
+        "status": "ok",
+        "fastest": false
+      }
+    },
+    {
+      "pos": 10,
+      "number": "11",
+      "driver": "creusator",
+      "result": {
+        "raw": "+3.353",
+        "kind": "gap"
+      },
+      "bestLap": {
+        "raw": "01:33.935",
+        "status": "ok",
+        "fastest": false
+      }
+    },
+    {
+      "pos": 11,
+      "number": "41",
+      "driver": "xX_Speedy_Xx",
+      "result": {
+        "raw": "+3.565",
+        "kind": "gap"
+      },
+      "bestLap": {
+        "raw": "01:34.529",
+        "status": "ok",
+        "fastest": false
+      }
+    },
+    {
+      "pos": 12,
+      "number": "7",
+      "driver": "Mia",
+      "result": {
+        "raw": "+3.843",
+        "kind": "gap"
+      },
+      "bestLap": {
+        "raw": "01:34.507",
+        "status": "ok",
+        "fastest": false
+      }
+    }
+  ],
+  "file": "table_00043.png"
+}
