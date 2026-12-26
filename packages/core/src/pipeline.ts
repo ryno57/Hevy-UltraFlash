@@ -22,6 +22,7 @@ import type {
   Session,
 } from './types';
 import { CELL_KINDS } from './types';
+import { assessInputQuality } from './quality';
 import { applyAdaptiveTta } from './tta';
 import { validateScoreboard } from './validate';
 
@@ -50,9 +51,9 @@ const now = (): number =>
 const EMPTY_RECOGNITION: Recognition = { text: '', confidence: 0, minConfidence: 0 };
 
 /**
- * Full inference pipeline: layout → per-cell ink → batched OCR → parsing →
- * validation. The heavy OCR step is injected as `recognize`, making this
- * module pure and testable with fakes.
+ * Full inference pipeline: layout → per-cell ink → input-quality guard →
+ * batched OCR → parsing → validation. The heavy OCR step is injected as
+ * `recognize`, making this module pure and testable with fakes.
  */
 export async function recognizeScoreboard(
   image: RGBAImage,
@@ -79,6 +80,7 @@ export async function recognizeScoreboard(
     return {
       scoreboard,
       layout,
+      quality: null,
       cells: [],
       timingsMs: { layout: tLayout - t0, ink: 0, ocr: 0, total: tEnd - t0 },
     };
@@ -99,6 +101,12 @@ export async function recognizeScoreboard(
     }
   }
   const tInk = now();
+
+  // 1b) Input-quality guard (resolution / sharpness), computed before OCR.
+  const quality = assessInputQuality(
+    layout,
+    prepared.filter((c) => c.task === 'numeric' && !c.crop.empty).map((c) => c.crop),
+  );
 
   // 2) Batched OCR: one call per task, both run concurrently.
   const numericCells = prepared.filter((c) => c.task === 'numeric' && !c.crop.empty);
@@ -149,6 +157,7 @@ export async function recognizeScoreboard(
   return {
     scoreboard,
     layout,
+    quality,
     cells: prepared,
     timingsMs: {
       layout: tLayout - t0,

@@ -195,9 +195,22 @@ export interface Recognition {
 
 export type RecognizeBatch = (task: 'numeric' | 'names', crops: InkCrop[]) => Promise<Recognition[]>;
 
+export type QualityIssueCode = 'low_resolution' | 'blurry';
+
+export interface InputQuality {
+  ok: boolean;
+  issues: QualityIssueCode[];
+  /** Median row pitch in source pixels. */
+  rowPitch: number;
+  /** Mean ink gradient per ink pixel (higher = sharper); null when no ink. */
+  sharpness: number | null;
+}
+
 export interface PipelineResult {
   scoreboard: ScoreboardResult;
   layout: LayoutResult;
+  /** Input-quality guard (resolution / sharpness); null when layout failed. */
+  quality: InputQuality | null;
   cells: PreparedCell[];
   timingsMs: {
     layout: number;

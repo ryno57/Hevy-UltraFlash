@@ -7,5 +7,6 @@ export * from './parse';
 export * from './grammar';
 export * from './validate';
 export * from './tta';
+export * from './quality';
 export * from './pipeline';
 export * from './eval';

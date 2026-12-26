@@ -31,6 +31,7 @@ if (flags.debug) {
           badgeCenterX: result.layout.badgeCenterX,
           badgeWidth: result.layout.badgeWidth,
         },
+        quality: result.quality,
         timingsMs: result.timingsMs,
         totalMs: Math.round(total),
         cells: result.cells.map((c) => ({

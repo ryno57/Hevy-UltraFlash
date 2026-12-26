@@ -43,6 +43,8 @@ describe('recognizeScoreboard orchestration (fake recognizer)', () => {
     );
 
     expect(result.layout.ok).toBe(true);
+    expect(result.quality).not.toBeNull();
+    expect(result.quality?.ok).toBe(true);
     expect(result.scoreboard.rows).toHaveLength(TRUTH.rows.length);
     expect(result.scoreboard.review.needed).toBe(false);
     expect(result.scoreboard.review.fields).toEqual([]);
@@ -185,6 +187,7 @@ describe('recognizeScoreboard orchestration (fake recognizer)', () => {
     });
     expect(called).toBe(false);
     expect(result.layout.ok).toBe(false);
+    expect(result.quality).toBeNull();
     expect(result.scoreboard.rows).toEqual([]);
     expect(result.scoreboard.review.needed).toBe(true);
     expect(result.scoreboard.review.fields[0].reason).toBe('layout_not_found');

@@ -2,6 +2,19 @@
 
 Toutes les évolutions notables sont listées ici. Format des commits : `Build X.Y.Z — résumé`.
 
+## Build 1.1.4 — 2026-12-26
+
+### Bloc 5 — Garde-fou qualité d'entrée
+
+- **Nouveau module `packages/core/src/quality.ts`** (exécuté dans le pipeline après l'encre et **avant l'OCR**) :
+  - **résolution** : `rowPitch < 36 px` → `low_resolution` (les lignes font quelques pixels de haut, le crop 32 px n'est que de l'agrandissement flou) ;
+  - **netteté** : gradient central moyen par pixel d'encre sur les crops numériques normalisés `< 0,38` → `blurry`.
+- `PipelineResult.quality` (`ok`, `issues`, `rowPitch`, `sharpness`, `null` si layout échoue) ; non bloquant — c'est un conseil, jamais un critère d'acceptation d'une valeur.
+- **UI** (`hints.ts` / `PreviewPanel.tsx`) : les codes de layout (`badge_fallback`, `irregular_row_pitch`, `suspicious_scale`, `no_rows_detected`, `image_too_small`) et de qualité sont traduits en **conseils de cadrage en français** dans l'aperçu (« Qualité d'image à vérifier : … ») au lieu des codes bruts. `run-image --debug` inclut `quality`.
+- **Calibration** : les 11 images de référence (5 captures réelles + 6 fixtures) passent toutes — `rowPitch` 48–89,5 px, `sharpness` 0,472–0,665. Dégradations testées : demi-résolution → `low_resolution` (`rowPitch` 32) ; flou 2 px → `blurry` (0,367) ; flou 3 px → `blurry` (0,207).
+- **Mesures OCR** inchangées : réel 59/60 (98,3 %), synthétique 62/62 (100 %).
+- **Tests** : 77 tests (`quality.test.ts` : gradient, image nette, demi-résolution, flou).
+
 ## Build 1.1.3 — 2026-12-26
 
 ### Bloc 4 — TTA adaptative sur les cellules douteuses

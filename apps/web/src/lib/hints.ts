@@ -1,4 +1,4 @@
-import type { CellKind, ReviewIssue, ScoreboardRow } from '@hevy/core';
+import type { CellKind, PipelineResult, ReviewIssue, ScoreboardRow } from '@hevy/core';
 
 export const FIELD_ORDER: CellKind[] = ['pos', 'number', 'driver', 'result', 'bestLap'];
 
@@ -31,6 +31,31 @@ export const REASON_LABELS: Record<string, string> = {
   gap_implausible: 'Écart invraisemblable',
   layout_not_found: 'Tableau non détecté — vérifie le cadrage',
 };
+
+export const LAYOUT_WARNING_LABELS: Record<string, string> = {
+  image_too_small: 'Image trop petite — refais une capture à une résolution plus élevée.',
+  no_rows_detected: 'Aucune ligne détectée — recadre le bloc de résultats (positions à gauche, meilleur tour à droite).',
+  irregular_row_pitch: 'Interlignes irréguliers — vérifie que toutes les lignes du tableau sont visibles et alignées.',
+  badge_fallback: 'Colonne des numéros peu nette — vérifie le cadrage ou la netteté de la capture.',
+  suspicious_scale: 'Échelle inhabituelle — recadre le tableau complet sans marge inutile.',
+};
+
+export const QUALITY_ISSUE_LABELS: Record<string, string> = {
+  low_resolution: 'Résolution faible : les lignes sont trop petites — refais une capture plus grande ou recadre plus serré.',
+  blurry: 'Image floue : attends que l’écran soit net ou capture à une résolution supérieure.',
+};
+
+/** Friendly crop/quality advice shown above the preview (layout + quality warnings). */
+export function inputAdvice(pipeline: PipelineResult): string[] {
+  const advice: string[] = [];
+  for (const code of pipeline.layout.warnings) {
+    advice.push(LAYOUT_WARNING_LABELS[code] ?? `Avertissement de cadrage : ${code}`);
+  }
+  for (const code of pipeline.quality?.issues ?? []) {
+    advice.push(QUALITY_ISSUE_LABELS[code] ?? `Qualité d’image : ${code}`);
+  }
+  return advice;
+}
 
 export function formatMs(ms: number): string {
   return `${(ms / 1000).toFixed(3)} s`;

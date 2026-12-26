@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { PipelineResult, ScoreboardResult } from '@hevy/core';
 import type { FileInfo } from '../hooks/useScoreboardSession';
 import { fieldNeedsReview } from '../lib/edits';
-import { FIELD_ORDER } from '../lib/hints';
+import { FIELD_ORDER, inputAdvice } from '../lib/hints';
 import { PreviewEmpty } from './EmptyStates';
 import { IconAlert, IconEye } from './icons';
 
@@ -16,6 +16,7 @@ interface PreviewPanelProps {
 export function PreviewPanel({ fileInfo, pipeline, edited }: PreviewPanelProps) {
   const [showOverlay, setShowOverlay] = useState(true);
   const layoutOk = Boolean(pipeline?.layout.ok && edited && edited.rows.length > 0);
+  const advice = pipeline ? inputAdvice(pipeline) : [];
   const overlayWidth = pipeline?.layout.imageWidth || fileInfo?.width || 1;
   const overlayHeight = pipeline?.layout.imageHeight || fileInfo?.height || 1;
 
@@ -83,9 +84,12 @@ export function PreviewPanel({ fileInfo, pipeline, edited }: PreviewPanelProps) 
               </span>
             </div>
           )}
-          {pipeline && pipeline.layout.warnings.length > 0 && (
-            <div className="preview-warning">
-              <IconAlert /> Avertissements de cadrage : {pipeline.layout.warnings.join(', ')}
+          {pipeline && advice.length > 0 && (
+            <div className="preview-warning" role="status">
+              <IconAlert />
+              <div>
+                <strong>Qualité d’image à vérifier :</strong> {advice.join(' ')}
+              </div>
             </div>
           )}
         </div>
