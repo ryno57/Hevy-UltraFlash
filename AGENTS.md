@@ -6,7 +6,8 @@
 
 - **Hevy** = l'IA / le produit / l'application web.
 - **UltraFlash** = la famille de modèles actuelle (rapide, légère : 2 CRNN, ~1,8 Mo).
-- Version courante : **Build 1.3.0** (`package.json`, `apps/web/src/lib/brand.ts`, `CHANGELOG.md`). Modèle livré : **UltraFlash 1.3.0** (`manifest.json.modelVersion`) — `numeric` fine-tuné sur MotoGP 24 + MotoGP 20 réels (Build 1.3.0), `names` toujours synthétique v1.0.0 (poids du Build 1.0.0).
+- Version courante : **Build 1.3.1** (`package.json`, `apps/web/src/lib/brand.ts`, `CHANGELOG.md`). Modèle livré : **UltraFlash 1.3.0** (`manifest.json.modelVersion`) — `numeric` fine-tuné sur MotoGP 24 + MotoGP 20 réels (Build 1.3.0), `names` toujours synthétique v1.0.0 (poids du Build 1.0.0).
+- **Contrat pour l'agent IA du site consommateur** : `INTEGRATION.md` (JSON `schema: 1`, statuts/prédicats, codes de revue, cas particuliers, runtime, checklist, garde-fous). Le tenir à jour à chaque changement de schéma/comportement.
 - Interface en **français**, code/identifiants/commentaires en **anglais** (les docs sont en français).
 
 ## État actuel (à tenir à jour)
@@ -35,6 +36,7 @@
 | Je veux… | Va voir… |
 |---|---|
 | Lancer / builder / tester | `package.json` (scripts), cette page section Commandes |
+| Intégrer Hevy dans le site (contrat JSON, statuts, revue, runtime, checklist) | `INTEGRATION.md` |
 | Modifier l'UI, un panneau, un bouton | `apps/web/src/components/` (un fichier = un composant) et `apps/web/src/styles/` |
 | Modifier l'état de l'app / le cycle de vie | `apps/web/src/hooks/` (`useEngine.ts`, `useScoreboardSession.ts`), `apps/web/src/App.tsx` |
 | Modifier l'upload, le presse-papiers, les exports | `apps/web/src/components/UploadPanel.tsx`, `apps/web/src/lib/export.ts` |

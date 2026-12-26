@@ -2,6 +2,15 @@
 
 Toutes les évolutions notables sont listées ici. Format des commits : `Build X.Y.Z — résumé`.
 
+## Build 1.3.1 — 2026-12-26
+
+### Documentation d'intégration pour le site consommateur
+
+- **`INTEGRATION.md`** : nouveau contrat de référence pour l'agent IA / dev du site qui consomme Hevy — ce que l'IA est (CRNN BiGRU+CTC + pipeline déterministe, pas de LLM/VLM) et n'est pas, JSON `schema: 1` champ par champ, signification des statuts, prédicats « valeur utilisable », codes `review.fields`, parcours recommandé (propose → revue → enregistre), cas particuliers (session/pole vide en qualifs, sticker P1 MotoGP 20 toujours signalé, refus plein écran, qualité, `no_lap`, `fastestVisible`, numéros dupliqués, CSV), intégration runtime navigateur/Node, checklist d'acceptation et garde-fous à ne jamais contourner.
+- **`README.md`** : lien vers `INTEGRATION.md` en tête et dans la section « Intégration côté site » + arborescence.
+- **`AGENTS.md`** : Build 1.3.1, rappel du contrat pour l'agent du site dans la carte des fichiers.
+- Aucun changement de code, de comportement ni de modèle (`modelVersion` reste **1.3.0**, `UltraFlash 1.3.0`).
+
 ## Build 1.3.0 — 2026-12-26
 
 ### Support MotoGP 20 + fine-tune numérique mixte (UltraFlash 1.3.0)

@@ -9,7 +9,10 @@ Dépose une capture **déjà recadrée** (colonne position → meilleur tour) : 
 - **Prudent par design** : un chiffre douteux n'est jamais inventé — il passe en `low_confidence` et apparaît dans la liste des points à vérifier.
 - **Hébergement statique** : prévu pour Vercel Hobby (aucune fonction serverless, aucun coût de calcul).
 
+> **Build 1.3.1** : documentation d'intégration pour un site consommateur (`INTEGRATION.md`) — aucun changement de modèle (`UltraFlash 1.3.0`) ni de comportement.
 > **Build 1.3.0** : support **MotoGP 24 ET MotoGP 20** (détection automatique du layout : bloc recadré MotoGP 24 ou écran deux zones MotoGP 20 avec carte P1 à gauche et liste P2+ à droite). Testé sur **21 vraies captures** (11 MotoGP 24 / 126 lignes + 10 MotoGP 20 / 84 lignes) ; le modèle **`numeric` UltraFlash v1.3.0** est pré-entraîné sur synthétique puis fine-tuné sur MotoGP 24 + MotoGP 20, `names` reste synthétique v1.0.0 (optionnel). **Ton site résout le nom officiel via le numéro** ; champs critiques = position, numéro, résultat/écart, meilleur tour. ⚠️ Fine-tune **in-sample** sur ces captures : à confirmer sur de nouvelles captures/circuits. Les captures **plein écran non recadrées** sont refusées proprement (conseil de cadrage, aucune ligne).
+
+> **Intégration dans ton site** : lis [`INTEGRATION.md`](INTEGRATION.md) — contrat JSON (`schema: 1`), statuts et prédicats « valeur utilisable », codes de revue, cas particuliers (session, sticker P1 MotoGP 20, plein écran, qualité), parcours de validation, runtime navigateur/Node, checklist d'acceptation et garde-fous.
 
 ---
 
@@ -101,6 +104,7 @@ tools/                    CLI : run-image, eval, check-data, copie du runtime OR
 fixtures/synthetic/       6 captures + labels synthétiques commités pour les tests
 data/                     manifeste captures.txt + dossiers pour tes données réelles
 AGENTS.md                 carte du projet pour les futures sessions (à lire en premier)
+INTEGRATION.md            contrat d'intégration pour l'IA/dev du site consommateur
 CHANGELOG.md              historique des Builds
 ```
 
@@ -175,10 +179,10 @@ Les 6 captures plein écran fournies (liste à droite + pilote à gauche sur fon
 
 ## Intégration côté site (flux conseillé)
 
-L'IA **propose**, l'humain **retouche quelques secondes**, le site **enregistre** :
+Guide complet pour l'agent IA / dev du site consommateur : **[`INTEGRATION.md`](INTEGRATION.md)** (contrat JSON complet, statuts, codes `review.fields`, parcours, runtime, checklist). En résumé, l'IA **propose**, l'humain **retouche quelques secondes**, le site **enregistre** :
 
 1. Appelle l'IA sur la capture recroppée ; récupère le JSON (`schema: 1`).
-2. Pour chaque ligne, n'utilise **jamais** une valeur dont `status !== "ok"` (ou `bestLap.status` hors `ok` / `no_lap`). Ces cellules sont déjà listées dans `review.fields` → à faire confirmer/corriger par l'humain.
+2. Pour chaque ligne, n'utilise **jamais** une valeur dont `status !== "ok"` (ou `bestLap.status` hors `ok` / `no_lap`). Ces cellules sont déjà listées dans `review.fields` → à faire confirmer/corriger par l'humain. Détail : `INTEGRATION.md` § 2–3.
 3. Résous le pilote officiel via `row.number.value` dans ta base (le champ `driver` est optionnel : bonus, ou départage en cas de numéro dupliqué comme `#4`).
 4. Laisse l'humain valider/corriger en quelques secondes (les champs critiques en doute + éventuellement le pilote), puis sauvegarde.
 5. `review.needed === false` = tous les champs critiques sont sûrs et cohérents (le pilote peut rester imparfait sans conséquence).
