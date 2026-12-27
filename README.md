@@ -1,6 +1,6 @@
 # Hevy — UltraFlash
 
-**Hevy** est une IA de lecture de classements MotoGP (MotoGP 24 / MotoGP 20) qui tourne **entièrement dans ton navigateur**. Son premier modèle, **UltraFlash**, est taillé pour la vitesse et la légèreté : deux mini-réseaux CRNN (~1,8 Mo au total), zéro serveur, zéro LLM.
+**Hevy** est une IA de lecture de classements de resultat de jeux de course qui tourne **entièrement dans ton navigateur**. Son premier modèle, **UltraFlash**, est taillé pour la vitesse et la légère compatible que sur les resultats simples (entrainée sur des screens motogp24 de milestone) é : deux mini-réseaux CRNN (~1,8 Mo au total), zéro serveur, zéro LLM.
 
 Dépose une capture **déjà recadrée** (colonne position → meilleur tour) : Hevy en sort un JSON propre avec positions, numéros, pilotes, temps/écarts/statuts (`NC`, `DNF`…), meilleurs tours et tour le plus rapide, plus une interface de revue et des exports JSON/CSV.
 
