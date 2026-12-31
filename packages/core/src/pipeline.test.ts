@@ -170,6 +170,58 @@ describe('recognizeScoreboard orchestration (fake recognizer)', () => {
     expect(result.scoreboard.review.fields).toEqual([]);
   });
 
+  it('promotes a low-confidence cell only when fallback extractions agree', async () => {
+    const image = await loadImage();
+    const truthBestLap = TRUTH.rows[1].bestLap.raw;
+    const makeQueue = () => {
+      const numericQueue: Recognition[] = [];
+      for (const [i, row] of TRUTH.rows.entries()) {
+        numericQueue.push(
+          rec(String(row.pos)),
+          rec(String(row.number)),
+          rec(row.result.raw),
+          i === 1 ? rec('01:41.200', 0.2) : rec(row.bestLap.raw),
+        );
+      }
+      return numericQueue;
+    };
+
+    const run = async (fallback: (index: number) => Recognition) => {
+      const queue = makeQueue();
+      let numericCalls = 0;
+      return recognizeScoreboard(
+        image,
+        async (task, crops) => {
+          if (task === 'names') return crops.map((_, i) => rec(TRUTH.rows[i].driver));
+          numericCalls++;
+          if (numericCalls === 1) return crops.map(() => queue.shift() ?? rec(''));
+          return crops.map((_, i) => fallback(i));
+        },
+        { session: 'race' },
+      );
+    };
+
+    const promoted = await run(() => rec(truthBestLap, 0.9));
+    const okRow = promoted.scoreboard.rows[1];
+    expect(okRow.bestLap.raw).toBe(truthBestLap);
+    expect(okRow.bestLap.status).toBe('ok');
+    expect(okRow.bestLap.ms).not.toBeNull();
+    expect(promoted.scoreboard.review.fields).toEqual([]);
+
+    const conflicted = await run((i) =>
+      i % 2 === 0 ? rec('01:39.000', 0.9) : rec('01:42.000', 0.9),
+    );
+    const flaggedRow = conflicted.scoreboard.rows[1];
+    expect(flaggedRow.bestLap.raw).toBe('01:41.200');
+    expect(flaggedRow.bestLap.status).toBe('low_confidence');
+    expect(flaggedRow.bestLap.ms).toBeNull();
+    expect(conflicted.scoreboard.review.fields).toContainEqual({
+      row: 1,
+      field: 'bestLap',
+      reason: 'low_confidence',
+    });
+  });
+
   it('keeps every threshold above the 0.5 grammar-repair ceiling', () => {
     for (const value of Object.values(DEFAULT_THRESHOLDS)) {
       expect(value).toBeGreaterThan(0.5);

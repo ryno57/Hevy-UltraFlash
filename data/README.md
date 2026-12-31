@@ -23,7 +23,7 @@ data/
 |---|---|---|
 | `crops/motogp24/` | captures MotoGP 24 recadrées (déjà 11 captures) | golden set réel + fine-tune |
 | `crops/motogp20/` | captures MotoGP 20 **recadrées** (même cadrage) | vérité terrain lue à l'écran dans `data/annotations/motogp20/`, éval dédiée + fine-tune |
-| `crops/fullscreen_motogp20/` | captures **plein écran MotoGP 20** non recadrées (carte P1 + liste P2+ + décor/drapeaux/écuries) | acceptées automatiquement (34 captures / 295 lignes testées : 34/34 layouts, 0 fausse acceptation critique sur les positions) ; hors golden set recadré |
+| `crops/fullscreen_motogp20/` | captures **plein écran MotoGP 20** non recadrées (carte P1 + liste P2+ + décor/drapeaux/écuries) | acceptées automatiquement (34 captures / 295 lignes testées : 34/34 layouts, 32/34 captures sans champ à revoir hors sticker P1, 0 fausse acceptation) ; hors golden set recadré |
 | `crops/fullscreen/` | captures **plein écran** non prises en charge (ex. MotoGP 24) | refus propre vérifié (`not_cropped_scoreboard`) ; pas dans le golden set |
 | `inbox/` | dépôt en vrac, non suivi | je trie vers le bon dossier |
 
@@ -82,5 +82,6 @@ Exemple visuel : l’image d’exemple sur le site (`/samples/guide.png`) ou la 
 La vérité terrain locale est dans `data/annotations/` (ignorée par git, voir
 `data/annotations/README.md`) : `real/` pour MotoGP 24 et `motogp20/` pour MotoGP 20.
 Les scans MotoGP 20 plein écran de `data/crops/fullscreen_motogp20/` sont acceptés
-automatiquement ; ceux de `data/crops/fullscreen/` servent à vérifier que le pipeline
+automatiquement (32/34 captures sans champ à revoir hors sticker P1 après consensus
+Build 1.5.0) ; ceux de `data/crops/fullscreen/` servent à vérifier que le pipeline
 refuse proprement les captures non prises en charge (aucune ligne inventée).

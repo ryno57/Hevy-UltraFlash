@@ -5,7 +5,7 @@
 > l'IA fait, ce qu'elle garantit, le contrat JSON exact, le parcours de validation, les
 > cas particuliers et les deux façons concrètes de l'intégrer.
 >
-> - **Valable pour** : Build applicatif **1.4.0**, modèles **UltraFlash 1.3.0**
+> - **Valable pour** : Build applicatif **1.5.0**, modèles **UltraFlash 1.3.0**
 >   (`apps/web/public/models/manifest.json` → `modelVersion: "1.3.0"`).
 > - **Pour contribuer au moteur lui-même** : voir `AGENTS.md` (carte du dépôt, invariants,
 >   processus de Build). Le présent document est le contrat **côté consommateur**.
@@ -59,6 +59,8 @@ Capture recadrée (RGBA)
   ├─ décodage contraint      packages/ocr/src/ctc.ts + packages/core/src/grammar.ts
   ├─ parsing                 packages/core/src/parse.ts
   ├─ TTA adaptative          packages/core/src/tta.ts (uniquement cellules borderline)
+  ├─ consensus cellules      packages/core/src/consensus.ts (modes d'encre alternatifs + TTA
+  │                          élargie sur cellules qui seraient signalées ; promotion sur accord)
   └─ validation / cohérence  packages/core/src/validate.ts → review.fields
 ```
 
@@ -381,8 +383,13 @@ Après l'appel, `review.fields` contient déjà `{row: -1, field: "pos", reason:
   lignes inventées. Garde-fous conservés : pas de lignes sur une image sans tableau,
   pas d'extension au-delà des lignes réelles (badges/texte exigés sur chaque ligne).
 - Corpus plein écran MotoGP 20 (non suivi par git) : 34 captures / 295 lignes, 34/34
-  layouts, 0 fausse acceptation critique sur les positions ; 24/34 captures sans aucun
-  champ à revoir hors sticker P1 MotoGP 20 (toujours `low_confidence` par politique).
+  layouts, 0 fausse acceptation critique sur les positions ; **32/34 captures sans aucun
+  champ à revoir** hors sticker P1 MotoGP 20 (toujours `low_confidence` par politique) ;
+  2 signalements restants légitimes (position illisible sur fond clair ; meilleur tour
+  aberrant à l'écran rétrogradé par la validation). Le raffinement par consensus
+  (Build 1.5.0) ne change pas le schéma JSON : il peut seulement promouvoir une lecture
+  fiable sur accord de plusieurs modes d'extraction, avec format complet exigé pour les
+  temps ; en cas de doute, la cellule reste `low_confidence`/`empty` comme avant.
 
 ### 4.4 Lignes partielles / image trop serrée
 
@@ -612,7 +619,7 @@ Ces règles sont des invariants du produit et du moteur (détail dans `AGENTS.md
       transféré ; rafraîchir/relancer une capture fonctionne.
 - [ ] **Hors ligne après premier chargement** : aucune requête hors `models/`, `ort/`,
       `samples/` ; l'inférence fonctionne sans serveur.
-- [ ] **Non-régression** : `npm run typecheck`, `npm test` (87 tests), `npm run build`
+- [ ] **Non-régression** : `npm run typecheck`, `npm test` (97 tests), `npm run build`
       passent côté dépôt Hevy ; si tu as touché au moteur, `npm run eval` sur
       `fixtures/synthetic`, `data/annotations/real`, `data/annotations/motogp20` + test
       navigateur.
@@ -631,6 +638,7 @@ Ces règles sont des invariants du produit et du moteur (détail dans `AGENTS.md
 | Cohérence / revue | `packages/core/src/validate.ts` |
 | Qualité d'entrée | `packages/core/src/quality.ts` |
 | TTA adaptative | `packages/core/src/tta.ts` |
+| Consensus cellules incertaines | `packages/core/src/consensus.ts` |
 | OCR + CTC contraint | `packages/ocr/src/onnx.ts`, `ctc.ts` |
 | Worker navigateur + client | `apps/web/src/worker.ts`, `apps/web/src/lib/workerClient.ts` |
 | UI, revue, exports | `apps/web/src/` (composants, hooks, `lib/export.ts`, `lib/hints.ts`) |

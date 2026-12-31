@@ -1,4 +1,5 @@
 import { INPUT_WIDTHS, extractCellInk } from './ink';
+import { refineUncertainCells } from './consensus';
 import { detectLayout } from './layout';
 import { motogp20InkOptions } from './layoutMotogp20';
 import {
@@ -138,6 +139,9 @@ export async function recognizeScoreboard(
   const key = (row: number, kind: CellKind) => `${row}:${kind}`;
   numericCells.forEach((c, i) => recByCell.set(key(c.row, c.kind), numericResults[i]));
   nameCells.forEach((c, i) => recByCell.set(key(c.row, c.kind), nameResults[i]));
+  // 2c) Consensus refinement for cells that would still be flagged: alternative
+  // extraction modes + vertical/horizontal TTA, promoted only on agreement.
+  await refineUncertainCells(image, layout, prepared, recByCell, thresholds, recognize);
   const tOcr = now();
 
   // 3) Parse every cell into typed fields.

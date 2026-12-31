@@ -2,6 +2,17 @@
 
 Toutes les évolutions notables sont listées ici. Format des commits : `Build X.Y.Z — résumé`.
 
+## Build 1.5.0 — 2026-12-31
+
+### Raffinement par consensus des cellules incertaines (moteur)
+
+- **Nouveau module `packages/core/src/consensus.ts`** appelé par `recognizeScoreboard` après la TTA adaptative. Les cellules déjà sûres gardent leur passage unique ; celles qui seraient signalées (vide, confiance sous le seuil, format invalide) sont relues avec des extractions de fond alternatives (5–6 modes selon le type : `localOpen`, `edgeInterp`, `columnMedian`, `localMedian`, `badgeInset…`), puis — si toujours non résolues — avec une TTA élargie (`dx ±2`, `dy ±2`) sur les 2 meilleurs modes. Appels OCR groupés par tâche (`numeric`), jamais sur les cellules sûres.
+- **Promotion uniquement sur consensus** : positions/numéros = ≥ 2 modes d'extraction forts d'accord ; résultats/meilleurs tours = ≥ 2 familles d'extraction ou ≥ 2 modes forts d'accord ; groupement sémantique des temps (`01:52.92` ≡ `01:52.920`, l'affichage préfère la forme complète à 3 décimales). Un temps promu doit avoir une lecture complète à **3 décimales** (un crop tronqué `01:24.59` n'est jamais promu) ; abstention si aucun groupe ne convient ou si deux groupes plausibles concurrents existent. Le pilote (optionnel) reste hors consensus.
+- **Résultats sur le corpus plein écran MotoGP 20** (34 captures, 295 lignes) : champs à revoir hors sticker P1 **13 → 2** (captures concernées 10 → 2) ; **32/34 captures sans aucun champ à revoir** hors sticker P1 (toujours `low_confidence` par politique) ; **11 champs récupérés, tous justes** (positions, numéros, meilleurs tours), **0 fausse acceptation**. Restent 2 signalements légitimes : `AusGP Quali` P9 position illisible (chiffre absent sur fond clair) et `CatalanGP Race` P7 meilleur tour `01:01.375` aberrant à l'écran (outlier volontairement signalé par la validation).
+- **Latence (Node CPU, corpus plein écran)** : moyenne **122 → 139 ms**, max **194 → 376 ms** ; aucune cellule incertaine = aucun appel supplémentaire. Compatible avec l'enveloppe 1–2 s navigateur.
+- **Tests** : **97 tests** (+10 : `consensus.test.ts` parsing/promotion/format/conflit ; `pipeline.test.ts` promotion sur accord et abstention sur désaccord). `npm run eval` fixtures inchangé (62/62 lignes cœur). Aucun réentraînement : `manifest.modelVersion` reste **1.3.0** (`UltraFlash 1.3.0`).
+- Docs (`README.md`, `INTEGRATION.md`, `AGENTS.md`, `data/README.md`) mises à jour (étage consensus, chiffres du corpus, 97 tests).
+
 ## Build 1.4.0 — 2026-12-31
 
 ### Écrans de résultats MotoGP 20 complets (non recadrés) + correctifs de layout
