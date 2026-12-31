@@ -9,7 +9,8 @@ data/
 ├─ crops/
 │  ├─ motogp24/              ← captures MotoGP 24 déjà recadrées (PNG/JPG/WebP)
 │  ├─ motogp20/              ← captures MotoGP 20 déjà recadrées (test de généralisation)
-│  └─ fullscreen/            ← captures NON recadrées (test de refus / futur auto-crop)
+│  ├─ fullscreen_motogp20/   ← captures MotoGP 20 NON recadrées (écrans de résultats complets, acceptées)
+│  └─ fullscreen/            ← captures NON recadrées non prises en charge (ex. MotoGP 24, test de refus)
 ├─ results/                  ← snapshots des pages de résultats officiels (optionnel mais recommandé)
 ├─ annotations/              ← vérité terrain locale (ignorée par git), par jeu : real/, motogp20/…
 ├─ inbox/                    ← dépôt rapide, non suivi par git
@@ -22,7 +23,8 @@ data/
 |---|---|---|
 | `crops/motogp24/` | captures MotoGP 24 recadrées (déjà 11 captures) | golden set réel + fine-tune |
 | `crops/motogp20/` | captures MotoGP 20 **recadrées** (même cadrage) | vérité terrain lue à l'écran dans `data/annotations/motogp20/`, éval dédiée + fine-tune |
-| `crops/fullscreen/` | captures **plein écran** non recadrées | refus propre vérifié (`not_cropped_scoreboard`) ; pas dans le golden set |
+| `crops/fullscreen_motogp20/` | captures **plein écran MotoGP 20** non recadrées (carte P1 + liste P2+ + décor/drapeaux/écuries) | acceptées automatiquement (34 captures / 295 lignes testées : 34/34 layouts, 0 fausse acceptation critique sur les positions) ; hors golden set recadré |
+| `crops/fullscreen/` | captures **plein écran** non prises en charge (ex. MotoGP 24) | refus propre vérifié (`not_cropped_scoreboard`) ; pas dans le golden set |
 | `inbox/` | dépôt en vrac, non suivi | je trie vers le bon dossier |
 
 **Pas besoin de saisir les résultats à la main** : je lis l'écran pour créer les annotations
@@ -79,5 +81,6 @@ Exemple visuel : l’image d’exemple sur le site (`/samples/guide.png`) ou la 
 
 La vérité terrain locale est dans `data/annotations/` (ignorée par git, voir
 `data/annotations/README.md`) : `real/` pour MotoGP 24 et `motogp20/` pour MotoGP 20.
-Les captures plein écran de `data/crops/fullscreen/` servent uniquement à vérifier que le
-pipeline les refuse proprement (aucune ligne inventée).
+Les scans MotoGP 20 plein écran de `data/crops/fullscreen_motogp20/` sont acceptés
+automatiquement ; ceux de `data/crops/fullscreen/` servent à vérifier que le pipeline
+refuse proprement les captures non prises en charge (aucune ligne inventée).

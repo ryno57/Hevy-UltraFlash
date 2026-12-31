@@ -6,7 +6,7 @@
 
 - **Hevy** = l'IA / le produit / l'application web.
 - **UltraFlash** = la famille de modèles actuelle (rapide, légère : 2 CRNN, ~1,8 Mo).
-- Version courante : **Build 1.3.1** (`package.json`, `apps/web/src/lib/brand.ts`, `CHANGELOG.md`). Modèle livré : **UltraFlash 1.3.0** (`manifest.json.modelVersion`) — `numeric` fine-tuné sur MotoGP 24 + MotoGP 20 réels (Build 1.3.0), `names` toujours synthétique v1.0.0 (poids du Build 1.0.0).
+- Version courante : **Build 1.4.0** (`package.json`, `apps/web/src/lib/brand.ts`, `CHANGELOG.md`). Modèle livré : **UltraFlash 1.3.0** (`manifest.json.modelVersion`) — `numeric` fine-tuné sur MotoGP 24 + MotoGP 20 réels (Build 1.3.0), `names` toujours synthétique v1.0.0 (poids du Build 1.0.0).
 - **Contrat pour l'agent IA du site consommateur** : `INTEGRATION.md` (JSON `schema: 1`, statuts/prédicats, codes de revue, cas particuliers, runtime, checklist, garde-fous). Le tenir à jour à chaque changement de schéma/comportement.
 - Interface en **français**, code/identifiants/commentaires en **anglais** (les docs sont en français).
 
@@ -18,9 +18,10 @@
 - **Test réel Build 1.3.0** :
   - **MotoGP 24** : positions 100 %, numéros 100 %, résultat 100 %, meilleur tour 100 % → **126/126 (100 %)** lignes cœur, 0 erreur silencieuse ; pilote optionnel 85,7 % (18 écarts non bloquants).
   - **MotoGP 20** (10 captures, 84 lignes) : positions 100 %, résultat 100 %, meilleur tour 98,8 % (1 signalé, raw juste), numéros 88,1 % (74/74 badges de droite acceptés justes + 10/10 stickers P1 lus justes mais **toujours signalés** par politique) → **73/84 (86,9 %)** lignes cœur, **0 fausse acceptation critique** ; pilote optionnel 84,5 % (8 écarts). Avant fine-tune : 67/84 (79,8 %), meilleur tour 92,9 %, stickers P1 5/10.
-  - **Plein écran** : les 6 captures non recadrées fournies sont refusées proprement (`not_cropped_scoreboard`, 0 ligne).
+  - **Plein écran** : les 6 captures MotoGP 24 non recadrées fournies sont refusées proprement (`not_cropped_scoreboard`, 0 ligne).
   - ⚠️ Fine-tune in-sample sur ces captures : à confirmer sur de nouvelles captures MotoGP 20/24.
-- **MotoGP 20 (Build 1.3.0)** : layout deux zones détecté automatiquement (`layoutMotogp20.ts`) — carte P1 à gauche (posée « 1 », sticker numéro custom, nom, temps/pole + meilleur tour) + liste P2+ à droite ; extraction d'encre dédiée par type de cellule (`motogp20InkOptions` : `localOpen`, `localMedian`, `polyFit`, `autoContrast`, `badgeInsetFraction`). Le numéro P1 (sticker custom) est plafonné à 0,5 de confiance → jamais `ok`, `raw` conservé comme suggestion. Garde-fou plein écran : `rowPitch > 0.2 × hauteur` → layout rejeté.
+- **MotoGP 20 plein écran (Build 1.4.0)** : corpus local `data/crops/fullscreen_motogp20/` (34 captures : 17 circuits × quali/course, 295 lignes, formats PNG/JPG/WebP, hauteurs 468–1050 px, échelles 0,60–1,07) → **34/34 layouts**, lignes exactes, **0 fausse acceptation critique sur les positions** (261 lignes), **24/34 captures sans champ à revoir** hors sticker P1 (toujours `low_confidence`) ; 13 champs signalés sur les 10 autres captures. Non suivi par git.
+- **MotoGP 20 (Builds 1.3.0 / 1.4.0)** : layout deux zones détecté automatiquement (`layoutMotogp20.ts` + grille `motogp20Grid.ts`) — carte P1 à gauche (posée « 1 », sticker numéro custom, nom, temps/pole + meilleur tour) + liste P2+ à droite ; extraction d'encre dédiée par type de cellule (`motogp20InkOptions` : `localOpen`, `localMedian`, `polyFit`, `edgeInterp`, `autoContrast`, `badgeInsetFraction`). Le numéro P1 (sticker custom) est plafonné à 0,5 de confiance → jamais `ok`, `raw` conservé comme suggestion. Build 1.4.0 : échelle verticale des lignes corrigée (plus de double `× scale`), grille robuste (pitch/échelle adaptés à l'image, logos/HUD ignorés, 1re ligne colorée récupérée), arrêt des lignes sur contenu réel résultat/meilleur tour, `pos` en `edgeInterp + autoContrast`. Accepte les écrans MotoGP 20 complets non recadrés. Le garde-fou plein écran MotoGP 24 (`rowPitch > 0.2 × hauteur` → `not_cropped_scoreboard`) reste en place.
 - **Calibration (Build 1.1.2)** : seuils par champ — `posConfidence 0.65`, `numberConfidence 0.60`, `resultConfidence 0.80`, `bestLapConfidence 0.80`, `nameConfidence 0.75`. Calés sur les 5 captures réelles + 6 fixtures synthétiques (in-sample : à reconfirmer sur d'autres captures). Tous > 0,5 pour que les réparations grammaire (confiance ≤ 0,5) restent toujours signalées.
 - **Décodage contraint (Build 1.1.0)** : les colonnes numériques ont une grammaire de format (`grammar.ts`) ; seule une sortie gloutonne invalide est réparée par Viterbi contraint, et sa confiance conservatrice la maintient toujours `low_confidence` (ex. réel : `0:356` → `0:35.66`, toujours signalé).
 - **Cohérence (Build 1.1.1)** : valeurs invraisemblables, best lap contradictoire/aberrant, écart > temps total, écarts non monotones (attribution spike/drop) et positions non croissantes rétrogradés en `low_confidence` (valeur retirée, `raw` conservé) — aucun nouveau signalement sur les captures réelles.
@@ -29,7 +30,7 @@
 - **Flux produit** : l'IA **propose** (champs critiques + pilote indicatif), l'humain **retouche quelques secondes** avant sauvegarde dans le site. Le principal gain attendu est la saisie des chronos/écarts (sinon ~20 min à la main).
 - Les exemples et le guide de cadrage du site sont des images **synthétiques** temporaires (`apps/web/public/samples/`) ; les captures réelles sont dans `data/crops/motogp24/` (ignorées par git).
 - Les données réelles sont ignorées par git (voir `.gitignore`) : ne jamais committer d'images de captures ni de résultats personnels.
-- Prochaines pistes : nouvelles captures pour confirmer la généralisation (hors in-sample, MotoGP 20 et 24), fine-tune optionnel de `names` (pilote reste optionnel, quelques pseudos MotoGP 20 accented/mal lus), auto-crop plein écran si souhaité (aujourd'hui refusé proprement).
+- Prochaines pistes : nouvelles captures pour confirmer la généralisation (hors in-sample, MotoGP 20 et 24), fine-tune optionnel de `names` (pilote reste optionnel, quelques pseudos MotoGP 20 accented/mal lus), auto-crop plein écran **MotoGP 24** (les écrans MotoGP 20 complets sont déjà acceptés ; les autres plein écran restent refusés proprement).
 
 ## Carte des fichiers (où chercher quoi)
 
@@ -41,7 +42,7 @@
 | Modifier l'état de l'app / le cycle de vie | `apps/web/src/hooks/` (`useEngine.ts`, `useScoreboardSession.ts`), `apps/web/src/App.tsx` |
 | Modifier l'upload, le presse-papiers, les exports | `apps/web/src/components/UploadPanel.tsx`, `apps/web/src/lib/export.ts` |
 | Modifier la reconnaissance en navigateur | `apps/web/src/worker.ts`, `apps/web/src/lib/workerClient.ts`, `packages/ocr/src/onnx.ts` |
-| Modifier la géométrie (lignes, colonnes, profil) | `packages/core/src/profile.ts`, `packages/core/src/layout.ts` (MotoGP 24), `packages/core/src/layoutMotogp20.ts` (MotoGP 20, dispatch auto) |
+| Modifier la géométrie (lignes, colonnes, profil) | `packages/core/src/profile.ts`, `packages/core/src/layout.ts` (MotoGP 24), `packages/core/src/layoutMotogp20.ts` (géométrie MotoGP 20, dispatch auto), `packages/core/src/motogp20Grid.ts` (grille/ancres MotoGP 20) (+ test `layoutMotogp20.test.ts`) |
 | Modifier l'extraction d'encre / normalisation | `packages/core/src/ink.ts` (+ miroir `training/ink.py` pour le mode par défaut ; modes MotoGP 20 TS-only) ; politique MotoGP 20 : `motogp20InkOptions` dans `layoutMotogp20.ts` |
 | Modifier le parsing des temps/statuts | `packages/core/src/parse.ts` (+ tests `parse.test.ts`) |
 | Modifier les grammaires de format (décodage contraint) | `packages/core/src/grammar.ts` (+ tests `grammar.test.ts`) — miroir de `parse.ts` |
@@ -99,7 +100,7 @@ data/                     Zone de dépôt des vraies captures (images ignorées 
 - **Jamais de chiffre inventé** : si la confiance est sous le seuil ou le format invalide, `status` n'est pas `ok` et `ms`/`value` restent `null` ; l'UI le signale dans `review.fields`. Le site ne doit **jamais** utiliser une valeur dont `status !== 'ok'`. Ne pas contourner.
 - **Réparation grammaire** : le décodage contraint ne s'active que si la sortie gloutonne est invalide ; sa `confidence` (probabilité minimale des classes choisies sur toutes les frames) est ≤ 0,5 dès qu'il s'écarte de l'argmax, donc toujours sous les seuils par défaut (minimum 0,60) → `low_confidence`, jamais `ok`. Le `raw` réparé aide la retouche, il n'est pas une valeur fiable. Ne jamais descendre un seuil ≤ 0,5.
 - **TTA adaptative** : déclenchée uniquement sur une cellule numérique borderline (`0,4 × seuil ≤ confiance < seuil + 0,10`), jamais sur le pilote, un texte vide ou une confiance trop basse ; 2 passes décalées ±2 px dans un même batch ; accord unanime → médiane des confiances (tolère une passe basse isolée) ; désaccord → moyenne × (voix/total)², toujours < 0,60 donc signalé ; variantes vides ignorées. Aucun appel OCR supplémentaire si aucune cellule n'est borderline.
-- **Plein écran / cadrage** : `layout.ts` rejette un pas de ligne `> 20 % × hauteur` (`not_cropped_scoreboard`) → `layout_not_found`, 0 ligne, export désactivé ; conseil de cadrage affiché. Le layout MotoGP 20 a son propre détecteur (auto) ; ne pas le faire accepter une capture plein écran (signature : carte P1 + liste P2+ à pas ~61 px).
+- **Plein écran / cadrage** : `layout.ts` rejette un pas de ligne `> 20 % × hauteur` (`not_cropped_scoreboard`) → `layout_not_found`, 0 ligne, export désactivé ; conseil de cadrage affiché. Le layout MotoGP 20 a son propre détecteur (auto) qui accepte les écrans de résultats complets (carte P1 + liste P2+, pitch/échelle variables, décor autour) ; sur une image sans tableau il doit renvoyer `null` (pas de lignes inventées). Les lignes MotoGP 20 sont vérifiées par contenu réel (résultat + meilleur tour, et ancre badge pour les lignes au-dessus de la 1re bande blanche) ; le garde-fou plein écran MotoGP 24 reste obligatoire.
 - **MotoGP 20 P1 sticker** : le numéro P1 n'existe que sous forme de sticker custom → confiance plafonnée à `STICKER_MAX_CONFIDENCE = 0.5` dans `pipeline.ts`, donc toujours `low_confidence` (raw conservé pour la retouche), jamais `ok`. Les badges de droite (P2+) sont acceptés normalement (`badgeInsetFraction 0.14`).
 - **Garde-fou qualité** : avant l'OCR, `rowPitch < 36 px` → `low_resolution`, gradient central moyen par pixel d'encre `< 0,38` → `blurry` (`MIN_ROW_PITCH_PX`, `MIN_SHARPNESS` dans `quality.ts`). Non bloquant : conseil UI uniquement, jamais un critère d'acceptation d'une valeur. Les captures réelles (MotoGP 24/20) et fixtures passent toutes.
 - **Pilote = optionnel / indicatif** : `driver` reste dans le JSON (valeur, `raw`, confiance, `status`, `match`) mais ses doutes **ne sont pas** dans `review.fields` et ne bloquent jamais l'export. Le site retrouve le nom officiel via le **numéro** dans sa base ; le texte du pilote sert de bonus / départage (ex. deux pilotes avec le badge `4` : Tondisex et Latola).
@@ -118,7 +119,7 @@ data/                     Zone de dépôt des vraies captures (images ignorées 
 
 ```bash
 npm run dev / build / preview
-npm test                  # 81 tests (Vitest)
+npm test                  # 87 tests (Vitest)
 npm run typecheck
 npm run eval              # fixtures/synthetic ; affiche aussi « Core rows exact » (pilote ignoré)
 npm run eval -- --dataset data/annotations/real --verbose      # MotoGP 24 (11 captures / 126 lignes)

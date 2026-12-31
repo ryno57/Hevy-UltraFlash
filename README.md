@@ -2,15 +2,16 @@
 
 **Hevy** est une IA de lecture de classements de resultat de jeux de course qui tourne **entièrement dans ton navigateur**. Son premier modèle, **UltraFlash**, est taillé pour la vitesse et la légère compatible que sur les resultats simples (entrainée sur des screens motogp24 de milestone) é : deux mini-réseaux CRNN (~1,8 Mo au total), zéro serveur, zéro LLM.
 
-Dépose une capture **déjà recadrée** (colonne position → meilleur tour) : Hevy en sort un JSON propre avec positions, numéros, pilotes, temps/écarts/statuts (`NC`, `DNF`…), meilleurs tours et tour le plus rapide, plus une interface de revue et des exports JSON/CSV.
+Dépose une capture de classement (bloc **recadré** MotoGP 24/20, ou **écran de résultats MotoGP 20 complet** non recadré) : Hevy en sort un JSON propre avec positions, numéros, pilotes, temps/écarts/statuts (`NC`, `DNF`…), meilleurs tours et tour le plus rapide, plus une interface de revue et des exports JSON/CSV.
 
 - **100 % local** : décodage, géométrie, extraction d'encre, OCR et validation dans un Web Worker. Aucune image n'est envoyée.
 - **Ultra-léger** : les modèles pèsent moins de 2 Mo ; le runtime WASM (~3,9 Mo gzip) et les modèles sont mis en cache après le premier chargement.
 - **Prudent par design** : un chiffre douteux n'est jamais inventé — il passe en `low_confidence` et apparaît dans la liste des points à vérifier.
 - **Hébergement statique** : prévu pour Vercel Hobby (aucune fonction serverless, aucun coût de calcul).
 
+> **Build 1.4.0** : support des **écrans de résultats MotoGP 20 complets (non recadrés)** — 34 captures plein écran (17 circuits × quali/course, 295 lignes) détectées 34/34, 0 fausse acceptation critique sur les positions. Corrige l'échelle verticale des lignes MotoGP 20 (pitch ≠ 61,3 px), généralise la grille (pitch/échelle variables, logos/HUD ignorés, 1re ligne colorée récupérée) et durcit l'extraction des positions (`edgeInterp`). Aucun réentraînement (`UltraFlash 1.3.0` inchangé). Les captures **plein écran MotoGP 24** restent refusées proprement (conseil de cadrage, aucune ligne).
 > **Build 1.3.1** : documentation d'intégration pour un site consommateur (`INTEGRATION.md`) — aucun changement de modèle (`UltraFlash 1.3.0`) ni de comportement.
-> **Build 1.3.0** : support **MotoGP 24 ET MotoGP 20** (détection automatique du layout : bloc recadré MotoGP 24 ou écran deux zones MotoGP 20 avec carte P1 à gauche et liste P2+ à droite). Testé sur **21 vraies captures** (11 MotoGP 24 / 126 lignes + 10 MotoGP 20 / 84 lignes) ; le modèle **`numeric` UltraFlash v1.3.0** est pré-entraîné sur synthétique puis fine-tuné sur MotoGP 24 + MotoGP 20, `names` reste synthétique v1.0.0 (optionnel). **Ton site résout le nom officiel via le numéro** ; champs critiques = position, numéro, résultat/écart, meilleur tour. ⚠️ Fine-tune **in-sample** sur ces captures : à confirmer sur de nouvelles captures/circuits. Les captures **plein écran non recadrées** sont refusées proprement (conseil de cadrage, aucune ligne).
+> **Build 1.3.0** : support **MotoGP 24 ET MotoGP 20** (détection automatique du layout : bloc recadré MotoGP 24 ou écran deux zones MotoGP 20 avec carte P1 à gauche et liste P2+ à droite). Testé sur **21 vraies captures recadrées** (11 MotoGP 24 / 126 lignes + 10 MotoGP 20 / 84 lignes) + **34 captures plein écran MotoGP 20** (Build 1.4.0, 295 lignes) ; le modèle **`numeric` UltraFlash v1.3.0** est pré-entraîné sur synthétique puis fine-tuné sur MotoGP 24 + MotoGP 20, `names` reste synthétique v1.0.0 (optionnel). **Ton site résout le nom officiel via le numéro** ; champs critiques = position, numéro, résultat/écart, meilleur tour. ⚠️ Fine-tune **in-sample** sur les captures recadrées : à confirmer sur de nouvelles captures/circuits.
 
 > **Intégration dans ton site** : lis [`INTEGRATION.md`](INTEGRATION.md) — contrat JSON (`schema: 1`), statuts et prédicats « valeur utilisable », codes de revue, cas particuliers (session, sticker P1 MotoGP 20, plein écran, qualité), parcours de validation, runtime navigateur/Node, checklist d'acceptation et garde-fous.
 
@@ -49,7 +50,7 @@ Pour le développement IA (Python) : `pip install -r training/requirements.txt`,
 | Brique | Détail |
 |---|---|
 | **Import** | Glisser-déposer, sélecteur, collage Ctrl+V, 2 exemples intégrés, guide de cadrage visuel |
-| **Layout** | MotoGP 24 (bloc recadré : lignes par activité d'encre, badge, colonnes à l'échelle) ou MotoGP 20 (deux zones détectées automatiquement : carte P1 + liste P2+) ; testé de 629 à 911 px de haut ; refus propre des captures plein écran |
+| **Layout** | MotoGP 24 (bloc recadré : lignes par activité d'encre, badge, colonnes à l'échelle) ou MotoGP 20 (deux zones détectées automatiquement : carte P1 + liste P2+, échelles/pitch variables, captures **plein écran** incluses) ; testé de 468 à 1050 px de haut ; refus propre des captures sans tableau (ex. plein écran MotoGP 24) |
 | **Encre** | Fond local par cellule : ligne joueur rouge, textes orange/rouge, badges clairs ou foncés, tuile noire du meilleur tour |
 | **OCR** | `ultraflash-numeric.onnx` (positions, n° de badge, temps, écarts, statuts) + `ultraflash-names.onnx` (pilotes, accents, `♥`, `▲`), un batch par tâche, CTC glouton avec confiance ; décodage contraint par grammaire de format pour les colonnes numériques (une sortie gloutonne invalide est réparée en candidat valide toujours signalé `low_confidence`) |
 | **Parsing** | `mm:ss.mmm`, `h:mm:ss.mmm`, virgule/point, `+S.mmm`, `+M:SS.mmm`, `+1LAP`, `NC/DNF/DNS/DSQ/DQ/RET/OUT/WD`, placeholder `--:--.---` |
@@ -169,11 +170,19 @@ Captures : Japon, Thaïlande, USA/Indianapolis, Portugal/Portimao et Tchéquie/B
 - **Sticker P1** : le fine-tune lit désormais les 10 stickers corrects en brut, mais l'IA ne les auto-accepte **jamais** (`confidence` plafonnée à 0,5) : le `raw` est une suggestion à confirmer.
 - In-sample comme MotoGP 24 : à reconfirmer sur d'autres captures/circuits MotoGP 20.
 
-#### Captures plein écran (non recadrées)
+#### Captures plein écran MotoGP 20 (non recadrées)
 
-Les 6 captures plein écran fournies (liste à droite + pilote à gauche sur fond de scène) sont **refusées proprement** : `layout.ok = false`, raison `not_cropped_scoreboard`, 0 ligne, export désactivé, conseil « Capture non recadrée ? Dépose uniquement le bloc de résultats… ». Un test unitaire verrouille la règle (pas de lignes inventées).
+Les écrans de résultats **MotoGP 20 complets** (carte P1 à gauche, liste P2+ à droite, décor/drapeaux/écuries, sans recadrage) sont **acceptés automatiquement** : `layout.game = "motogp20"`, même JSON que sur une capture recadrée. Corpus de validation local (hors git, `data/crops/fullscreen_motogp20/`) : **34 captures** (17 circuits × quali/course, 3 formats PNG/JPG/WebP, 468–1050 px de haut, échelles 0,60–1,07), **295 lignes** :
 
-- **Prochaine étape** : de nouvelles captures (MotoGP 20 et 24, autres circuits/sessions) pour mesurer la généralisation hors in-sample ; éventuellement fine-tune du modèle de noms (optionnel) et auto-crop des captures plein écran si souhaité.
+- **34/34 layouts détectés** (pitch 36,5–66,8 px), lignes exactes (P1 + P2+ visibles) ;
+- **0 fausse acceptation critique sur les positions** (261 lignes testées) ;
+- **24/34 captures sans aucun champ à revoir** hors sticker P1 MotoGP 20 (toujours `low_confidence` par politique) ; 13 champs signalés sur les 10 autres captures (meilleurs tours/positions douteux, jamais auto-acceptés).
+
+Correctifs associés (Build 1.4.0) : échelle verticale des lignes (les boîtes étaient multipliées par `scale` une seconde fois hors échelle 1), grille robuste aux logos/HUD et aux pitch hors 45–78 px, récupération de la 1re ligne quand son nom est coloré (pas de bande blanche), arrêt des lignes sur contenu réel résultat/meilleur tour, extraction `pos` en `edgeInterp` + `autoContrast`. Tests unitaires synthétiques : `layoutMotogp20.test.ts` (échelles 0,6/0,78/1,15, logos, en-tête, 1re ligne colorée, scène sans tableau).
+
+Les captures **plein écran MotoGP 24** restent **refusées proprement** (`layout.ok = false`, `not_cropped_scoreboard`, 0 ligne, conseil de cadrage) ; pas d'auto-crop MotoGP 24 pour l'instant.
+
+- **Prochaine étape** : de nouvelles captures réelles hors in-sample (MotoGP 20/24, autres circuits/sessions, plein écran MotoGP 24), fine-tune optionnel de `names` (pilote reste optionnel) et éventuellement auto-crop MotoGP 24.
 
 ---
 
@@ -194,7 +203,7 @@ Guide complet pour l'agent IA / dev du site consommateur : **[`INTEGRATION.md`](
 Tout est décrit dans [`data/README.md`](data/README.md) :
 
 1. Recadre chaque capture selon la spec (position → meilleur tour, toutes les lignes, sans panneau pilote/drapeaux/écuries).
-2. Dépose les images dans `data/crops/motogp24/` et `data/crops/motogp20/` (captures recadrées), ou dans `data/crops/fullscreen/` pour des captures plein écran non recadrées (test de refus).
+2. Dépose les images dans `data/crops/motogp24/` et `data/crops/motogp20/` (captures recadrées), ou dans `data/crops/fullscreen_motogp20/` pour des écrans MotoGP 20 complets non recadrés (acceptés automatiquement). `data/crops/fullscreen/` reste pour les captures plein écran non prises en charge (ex. MotoGP 24, test de refus).
 3. Remplis `data/captures.txt` : `fichier | jeu | session | url_resultats | notes` (pas besoin d'écrire les résultats : ils sont relus sur l'écran pour créer la vérité terrain).
 4. Lance `npm run check-data`.
 5. Idéalement, garde un snapshot des pages de résultats dans `data/results/`.
@@ -214,11 +223,11 @@ Limites Vercel Hobby : usage **personnel non commercial**, 100 Go de transfert/m
 ## Limites connues / feuille de route
 
 - **`numeric` fine-tuné sur réel (Builds 1.2.0/1.3.0)** : MotoGP 24 (11 captures / 126 lignes / 499 crops) + MotoGP 20 (10 captures / 84 lignes / 331 crops), in-sample ; `names` toujours synthétique v1.0.0 (optionnel). Les seuils par champ sont calibrés sur le petit golden set + les 6 fixtures : à reconfirmer sur d'autres captures/circuits.
-- **Plein écran non recadré** : refusé proprement (`not_cropped_scoreboard`) ; pas d'auto-crop pour l'instant (cadrage manuel requis).
-- **Cadrage volontairement manuel** : un guide et un exemple sont fournis ; une capture non recadrée ou trop serrée déclenche « Tableau non détecté » plutôt qu'un résultat faux.
+- **Plein écran** : les écrans de résultats **MotoGP 20 complets** sont acceptés ; les captures **plein écran MotoGP 24** restent refusées proprement (`not_cropped_scoreboard`) — pas d'auto-crop MotoGP 24 pour l'instant (cadrage manuel requis).
+- **Cadrage MotoGP 24 volontairement manuel** : un guide et un exemple sont fournis ; une capture non recadrée ou trop serrée déclenche « Tableau non détecté » plutôt qu'un résultat faux.
 - **Lignes partielles** : une ligne coupée en haut/bas est ignorée (détection basée sur les badges) ; inclure toutes les lignes dans le crop.
-- **Hors périmètre** : drapeaux, écuries, panneau pilote (éliminés par le cadrage), inférence de session (métadonnée optionnelle), emojis/glyphes non latins (seuls `♥` et `▲` sont couverts).
-- **Prochaines étapes** : nouvelles captures réelles hors in-sample (MotoGP 20 et 24), fine-tune optionnel de `names`, auto-crop plein écran si souhaité, éventuellement API/CLI Node.
+- **Hors périmètre** : drapeaux, écuries, panneau pilote (éliminés par le cadrage MotoGP 24 ; présents et ignorés en MotoGP 20 plein écran), inférence de session (métadonnée optionnelle), emojis/glyphes non latins (seuls `♥` et `▲` sont couverts).
+- **Prochaines étapes** : nouvelles captures réelles hors in-sample (MotoGP 20 et 24), fine-tune optionnel de `names`, auto-crop plein écran MotoGP 24 si souhaité, éventuellement API/CLI Node.
 
 ---
 
@@ -233,5 +242,5 @@ Limites Vercel Hobby : usage **personnel non commercial**, 100 Go de transfert/m
 - **TTA adaptative (Build 1.1.3, ajustée 1.2.0)** : seules les cellules numériques borderline (`0,4 × seuil ≤ confiance < seuil + 0,10`) reçoivent un batch de 2 passes décalées ±2 px ; accord unanime → **médiane** des confiances (une passe basse isolée ne veto plus), désaccord → moyenne × (voix/total)² (< 0,60) donc signalé ; variante vide ignorée. Aucun appel OCR supplémentaire si aucune cellule n'est limite.
 - **Fine-tune réel (Build 1.2.0)** : `npm run export-real` extrait les crops normalisés + labels (`.json` + `.bin`) ; `training/train.py --init <best.pt> --real-meta ... --real-ratio 0.35 --real-val ...` mélange synthétique et réel et sélectionne sur `(exact réel, exact synthétique)`. Détail et limites in-sample dans `training/README.md`.
 - **Cohérence (Build 1.1.1)** : une cellule incohérente (valeur invraisemblable, best lap > temps de course, best lap aberrant vs la médiane du crop, écart > temps total, écarts non monotones avec attribution spike/drop, position non croissante) est **rétrogradée** `low_confidence` — valeur/`ms` retirés, `raw` conservé, raison dans `review.fields` — jamais réécrite. Un pic d'écart isolé ne fait pas tomber ses voisins corrects. La relation `écart ≈ bestLap − pole` en qualifs (vraie sur les captures MotoGP 24) n'est pas encore exploitée : le générateur synthétique ne la modélise pas.
-- **MotoGP 20 (Build 1.3.0)** : détection auto d'un second layout (`layoutMotogp20.ts`) — carte P1 à gauche (sticker numéro custom) + liste P2+ à droite ; grille des lignes calée sur les noms + contenu résultat/meilleur tour, badge par saturation, offsets relatifs au centre de badge. Extraction d'encre dédiée par cellule (`motogp20InkOptions`) : `localOpen` (texte blanc), `localMedian` (gros « 1 » P1), `polyFit` (chronos colorés : surface quadratique ajustée sur les bandes haut/bas), `autoContrast` (chiffres gris pâles), inset de badge 0,14. Le sticker P1 est plafonné à `STICKER_MAX_CONFIDENCE = 0.5` → toujours `low_confidence`, jamais `ok`. Garde-fou plein écran : `rowPitch > 0,2 × hauteur` → `not_cropped_scoreboard` (0 ligne).
-- **Tests** : `parse.test.ts`, `grammar.test.ts` (grammaires de format par colonne), `layout.test.ts` (géométrie + encre sur 6 fixtures, refus plein écran), `inkModes.test.ts` (modes de fond MotoGP 20, autoContrast, politique d'extraction), `pipeline.test.ts` (orchestration, abstention, layout inconnu, seuils par champ, plancher > 0,5, TTA de bout en bout), `validate.test.ts` (pole vide en qualifs, non-cascade des positions, `fastestVisible`, pilote non bloquant, score cœur, éval, règles de cohérence), `tta.test.ts` (déclenchement, décalage, vote, désaccord), `quality.test.ts` (netteté, image nette, demi-résolution, flou), `ctc.test.ts` (glouton + décodage contraint par grammaire) — **81 tests**.
+- **MotoGP 20 (Builds 1.3.0 / 1.4.0)** : détection auto d'un second layout (`layoutMotogp20.ts` + grille `motogp20Grid.ts`) — carte P1 à gauche (sticker numéro custom) + liste P2+ à droite ; grille des lignes calée sur les noms blancs avec ajustement de peigne robuste (pitch/échelle adaptés à l'image, logos/HUD ignorés, 1re ligne colorée récupérée), arrêt des lignes sur contenu résultat/meilleur tour, badge par saturation, offsets relatifs au centre de badge. Extraction d'encre dédiée par cellule (`motogp20InkOptions`) : `localOpen` (texte blanc), `localMedian` (gros « 1 » P1), `polyFit` (chronos colorés : surface quadratique ajustée sur les bandes haut/bas), `edgeInterp` + `autoContrast` (positions, Build 1.4.0), inset de badge 0,14. Le sticker P1 est plafonné à `STICKER_MAX_CONFIDENCE = 0.5` → toujours `low_confidence`, jamais `ok`. Accepte les **écrans MotoGP 20 complets non recadrés** (34 captures plein écran testées). Le garde-fou plein écran MotoGP 24 (`rowPitch > 0,2 × hauteur` → `not_cropped_scoreboard`) reste en place.
+- **Tests** : `parse.test.ts`, `grammar.test.ts` (grammaires de format par colonne), `layout.test.ts` (géométrie + encre sur 6 fixtures, refus plein écran), `layoutMotogp20.test.ts` (échelles, logos/en-tête, 1re ligne colorée, scène sans tableau), `inkModes.test.ts` (modes de fond MotoGP 20, autoContrast, politique d'extraction), `pipeline.test.ts` (orchestration, abstention, layout inconnu, seuils par champ, plancher > 0,5, TTA de bout en bout), `validate.test.ts` (pole vide en qualifs, non-cascade des positions, `fastestVisible`, pilote non bloquant, score cœur, éval, règles de cohérence), `tta.test.ts` (déclenchement, décalage, vote, désaccord), `quality.test.ts` (netteté, image nette, demi-résolution, flou), `ctc.test.ts` (glouton + décodage contraint par grammaire) — **87 tests**.

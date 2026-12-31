@@ -35,7 +35,7 @@ export const REASON_LABELS: Record<string, string> = {
 export const LAYOUT_WARNING_LABELS: Record<string, string> = {
   image_too_small: 'Image trop petite — refais une capture à une résolution plus élevée.',
   not_cropped_scoreboard:
-    'Capture non recadrée ? Dépose uniquement le bloc de résultats (positions → meilleur tour), sans panneau pilote ni décor.',
+    'Tableau non détecté — les écrans de résultats MotoGP 20 complets sont acceptés automatiquement ; sinon dépose uniquement le bloc de résultats (positions → meilleur tour).',
   no_rows_detected: 'Aucune ligne détectée — recadre le bloc de résultats (positions à gauche, meilleur tour à droite).',
   irregular_row_pitch: 'Interlignes irréguliers — vérifie que toutes les lignes du tableau sont visibles et alignées.',
   badge_fallback: 'Colonne des numéros peu nette — vérifie le cadrage ou la netteté de la capture.',

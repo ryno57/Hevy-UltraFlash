@@ -2,6 +2,18 @@
 
 Toutes les évolutions notables sont listées ici. Format des commits : `Build X.Y.Z — résumé`.
 
+## Build 1.4.0 — 2026-12-31
+
+### Écrans de résultats MotoGP 20 complets (non recadrés) + correctifs de layout
+
+- **Plein écran / non recadré MotoGP 20 accepté** : les écrans de résultats complets (carte P1 à gauche + liste P2+ à droite + décor/drapeaux/écuries) passent désormais par le détecteur MotoGP 20 sans recadrage manuel. Corpus local `data/crops/fullscreen_motogp20/` (hors git) : 34 captures (17 circuits × quali/course, PNG/JPG/WebP, hauteurs 468–1050 px, échelles 0,60–1,07), **295 lignes** → **34/34 layouts détectés**, lignes exactes, **0 fausse acceptation critique sur les positions** (261 lignes), **24/34 captures sans aucun champ à revoir** hors sticker P1 (toujours `low_confidence` par politique) ; 13 champs signalés sur les 10 autres captures (jamais auto-acceptés).
+- **Bug d'échelle verticale corrigé** (`layoutMotogp20.ts`) : les boîtes des lignes de la liste étaient multipliées par `scale` une seconde fois (cellules décalées dès que le pitch ≠ 61,3 px : British GP, Qatar quali, Valence course…).
+- **Grille MotoGP 20 robuste** (extraite dans `motogp20Grid.ts`) : pitch recherché dans une plage adaptée à la hauteur d'image (36–66 px sur le corpus, au lieu de 45–78 px fixes), ajustement de peigne avec tolérance aux centres aberrants (logos/HUD, en-têtes) puis raffinement moindres carrés, gestion de l'alias de demi-pitch, arrêt des lignes sur contenu réel résultat + meilleur tour (fini les lignes fantômes après la liste), récupération de la 1re ligne quand son nom est coloré (pas de bande blanche, ex. Malaisie course), extension vers le haut protégée par une ancre badge.
+- **Positions MotoGP 20** : extraction en `edgeInterp + autoContrast` (au lieu de `polyFit`) — sur les 261 lignes du corpus plein écran : 258 exactes, **0 fausse acceptation** (contre 250 exactes / 3 fausses acceptations).
+- **UI / contrat** : libellé `not_cropped_scoreboard` mis à jour ; `INTEGRATION.md` §4.3, README, AGENTS et `data/README.md` précisent que les écrans MotoGP 20 complets sont acceptés, tandis que les captures sans tableau (dont plein écran **MotoGP 24**) restent refusées proprement (`layout.ok === false`, 0 ligne).
+- **Tests** : 87 tests (+6 `layoutMotogp20.test.ts` : échelles 0,6/0,78/1,15 et pitch < 45 px, en-tête/logo ignorés, 1re ligne colorée, scène sans tableau) ; `inkModes.test.ts` mis à jour.
+- Aucun réentraînement : `manifest.json.modelVersion` reste **1.3.0** (`UltraFlash 1.3.0`).
+
 ## Build 1.3.1 — 2026-12-26
 
 ### Documentation d'intégration pour le site consommateur

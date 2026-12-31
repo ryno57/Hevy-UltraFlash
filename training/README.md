@@ -94,7 +94,7 @@ Lignes cœur exactes : 62/62 (100 %) ; tous champs inclus pilote : 61/62. Latenc
 
 ## Fine-tune sur données réelles (outillage en place)
 
-1. Remplir `data/captures.txt` + déposer les crops dans `data/crops/` (MotoGP 24 : `crops/motogp24/`, MotoGP 20 : `crops/motogp20/`). Les captures plein écran (`crops/fullscreen/`) ne servent qu'au test de refus.
+1. Remplir `data/captures.txt` + déposer les crops dans `data/crops/` (MotoGP 24 : `crops/motogp24/`, MotoGP 20 : `crops/motogp20/`). Les écrans MotoGP 20 complets non recadrés vont dans `crops/fullscreen_motogp20/` (acceptés automatiquement) ; `crops/fullscreen/` ne sert qu'au test de refus (ex. plein écran MotoGP 24).
 2. Créer la vérité locale dans `data/annotations/<jeu>/` (`real/` pour MotoGP 24, `motogp20/` pour MotoGP 20 : image + JSON, en suivant l'écran).
 3. `npm run export-real -- --dataset data/annotations/<jeu> --task numeric --out training/.cache/<jeu>-numeric` extrait les crops normalisés (mêmes prétraitements que l'inférence TS, labels depuis la vérité ; la politique d'encre MotoGP 20 est appliquée automatiquement).
 4. Reprendre l'entraînement depuis le `best.pt` précédent avec `--init`, en mélangeant synthétique et réel (`--real-meta` accepte plusieurs JSON séparés par des virgules, `--real-ratio`) ; surveiller la validation réelle (`--real-val`) et la validation synthétique pour éviter l'oubli.

@@ -5,7 +5,7 @@
 > l'IA fait, ce qu'elle garantit, le contrat JSON exact, le parcours de validation, les
 > cas particuliers et les deux façons concrètes de l'intégrer.
 >
-> - **Valable pour** : Build applicatif **1.3.1**, modèles **UltraFlash 1.3.0**
+> - **Valable pour** : Build applicatif **1.4.0**, modèles **UltraFlash 1.3.0**
 >   (`apps/web/public/models/manifest.json` → `modelVersion: "1.3.0"`).
 > - **Pour contribuer au moteur lui-même** : voir `AGENTS.md` (carte du dépôt, invariants,
 >   processus de Build). Le présent document est le contrat **côté consommateur**.
@@ -33,8 +33,13 @@
 5. **100 % local** : aucune image ne quitte le navigateur, aucun serveur, aucune clé
    d'API, aucun LLM/VLM au runtime. Pas d'appel réseau hors fichiers statiques
    (`models/`, `ort/`, `samples/`).
-6. Les captures **plein écran non recadrées** sont **refusées proprement**
-   (`layout.ok === false`, 0 ligne) : afficher le conseil de cadrage, ne rien enregistrer.
+6. Les captures **MotoGP 20 non recadrées** (écran de résultats complet : carte P1 à
+   gauche, liste P2+ à droite, décor/drapeaux/écuries) sont **acceptées automatiquement**
+   si le tableau est détecté (`layout.ok === true`, `layout.game === "motogp20"`). Une
+   capture dont le tableau n'est pas détecté (ex. plein écran MotoGP 24, HUD de course,
+   menu) reste **refusée proprement** (`layout.ok === false`, 0 ligne, raison
+   `not_cropped_scoreboard` ou `no_rows_detected`) : afficher le conseil de cadrage, ne
+   rien enregistrer.
 
 ---
 
@@ -62,9 +67,11 @@ Capture recadrée (RGBA)
   officiels. Elle lit des glyphes dans des cellules et applique des règles déterministes.
 - **Pas d'inférence de session** : `session` est une métadonnée d'entrée que le site doit
   fournir (`race` / `quali` / `sprint`) ; elle est recopiée dans le JSON.
-- **Pas d'auto-crop** : le cadrage est manuel (guide fourni dans l'app).
-- **Périmètre** : MotoGP 24 et MotoGP 20 recadrés, interface française, symboles `♥`/`▲`
-  couverts, pas d'emojis/glyphes non latins, pas d'autres jeux.
+- **MotoGP 20 plein écran accepté** : le détecteur MotoGP 20 gère les captures non
+  recadrées (carte P1 + liste P2+, échelle/pitch variables, scène derrière les lignes) ;
+  MotoGP 24 exige toujours un bloc recadré (pas d'auto-crop pour l'instant).
+- **Périmètre** : MotoGP 24 recadré et MotoGP 20 recadré ou plein écran, interface
+  française, symboles `♥`/`▲` couverts, pas d'emojis/glyphes non latins, pas d'autres jeux.
 - **Poids et perf** : ~1,8 Mo de modèles + runtime WASM (~3,9 Mo gzip) mis en cache après
   premier chargement ; ~150–300 ms par capture une fois les modèles chargés (Node / PC de
   test), pipeline entièrement dans un Web Worker.
@@ -321,8 +328,9 @@ Codes `quality.issues` : `low_resolution`, `blurry` — **non bloquants**, simpl
 Libellés français prêts à l'emploi : `apps/web/src/lib/hints.ts`
 (`LAYOUT_WARNING_LABELS`, `QUALITY_ISSUE_LABELS`, `REASON_LABELS`). Exemples :
 
-- `not_cropped_scoreboard` → « Capture non recadrée ? Dépose uniquement le bloc de
-  résultats (positions → meilleur tour), sans panneau pilote ni décor. »
+- `not_cropped_scoreboard` → « Tableau non détecté — les écrans de résultats MotoGP 20
+  complets sont acceptés automatiquement ; sinon dépose uniquement le bloc de résultats
+  (positions → meilleur tour). »
 - `layout_not_found` → « Tableau non détecté — vérifie le cadrage ».
 
 Après l'appel, `review.fields` contient déjà `{row: -1, field: "pos", reason:
@@ -357,16 +365,24 @@ Après l'appel, `review.fields` contient déjà `{row: -1, field: "pos", reason:
 - Le nom du pilote P1 MotoGP 20 est souvent bruité (pseudos, accents) : champ optionnel,
   ignorable — le site résout via le numéro une fois confirmé.
 
-### 4.3 Capture plein écran non recadrée → refus propre
+### 4.3 Capture non recadrée / plein écran → acceptée si le tableau est détecté, sinon refus propre
 
-- Les captures non recadrées (liste + décor, carte pilote, etc.) sont **rejetées** :
-  `layout.ok === false`, `layout.warnings` contient `not_cropped_scoreboard`, `rows: []`,
-  `quality: null`, revue `{row: -1, field: "pos", reason: "layout_not_found"}`.
-- Côté site : message clair + conseil de cadrage, **désactiver** enregistrement/export.
-  Ne jamais afficher de lignes inventées. Garde-fou : un pas de ligne > 20 % de la
-  hauteur d'image est refusé (`layoutMotogp20` a son propre détecteur ; ne pas le
-  contourner).
-- Les 6 captures plein écran de test sont refusées proprement (0 ligne).
+- **MotoGP 20 plein écran (écran de résultats complet)** : accepté automatiquement.
+  Le détecteur (`layoutMotogp20.ts`) gère les captures non recadrées : carte P1 à
+  gauche + liste P2+ à droite, décor/drapeaux/écuries autour, échelles et pitch
+  variables (corpus de 34 captures plein écran, 295 lignes : 34/34 détectées). Le JSON
+  est identique au cas recadré (`layout.game === "motogp20"`).
+- **MotoGP 24 plein écran** et les écrans sans tableau de résultats (HUD de course, menu,
+  décor seul) : **rejetés proprement** — `layout.ok === false`,
+  `layout.warnings` contient `not_cropped_scoreboard` ou `no_rows_detected`,
+  `rows: []`, `quality: null`, revue `{row: -1, field: "pos", reason: "layout_not_found"}`.
+- Côté site : dans tous les cas, se fier à `layout.ok` / `rows.length`. Si échec : message
+  clair + conseil de cadrage, **désactiver** enregistrement/export, ne jamais afficher de
+  lignes inventées. Garde-fous conservés : pas de lignes sur une image sans tableau,
+  pas d'extension au-delà des lignes réelles (badges/texte exigés sur chaque ligne).
+- Corpus plein écran MotoGP 20 (non suivi par git) : 34 captures / 295 lignes, 34/34
+  layouts, 0 fausse acceptation critique sur les positions ; 24/34 captures sans aucun
+  champ à revoir hors sticker P1 MotoGP 20 (toujours `low_confidence` par politique).
 
 ### 4.4 Lignes partielles / image trop serrée
 
@@ -551,8 +567,10 @@ Ces règles sont des invariants du produit et du moteur (détail dans `AGENTS.md
    `STICKER_MAX_CONFIDENCE = 0.5` sont calibrés. Tous les seuils doivent rester **> 0,5**
    pour que les réparations grammaire (plafonnées ≤ 0,5) restent toujours signalées.
 3. **Ne pas baisser le plafond P1 MotoGP 20** : le sticker reste toujours `low_confidence`.
-4. **Ne pas accepter une capture plein écran** en contournant `layout.ok` : pas de lignes
-   inventées, pas de « au cas où ».
+4. **Ne jamais accepter une capture dont `layout.ok === false`** : pas de lignes
+   inventées, pas de « au cas où ». Les captures MotoGP 20 plein écran sont acceptées
+   uniquement via le détecteur (`layout.game === "motogp20"`), jamais par contournement
+   du garde-fou `not_cropped_scoreboard`.
 5. **Ne pas réécrire une valeur** : les corrections sont humaines (côté site ou revue
    Hevy). Le moteur rétrograde, il ne réécrit pas.
 6. **Ne pas modifier `ink.ts` / `grammar.ts` / `parse.ts` sans respecter les contrats de
@@ -594,7 +612,7 @@ Ces règles sont des invariants du produit et du moteur (détail dans `AGENTS.md
       transféré ; rafraîchir/relancer une capture fonctionne.
 - [ ] **Hors ligne après premier chargement** : aucune requête hors `models/`, `ort/`,
       `samples/` ; l'inférence fonctionne sans serveur.
-- [ ] **Non-régression** : `npm run typecheck`, `npm test` (81 tests), `npm run build`
+- [ ] **Non-régression** : `npm run typecheck`, `npm test` (87 tests), `npm run build`
       passent côté dépôt Hevy ; si tu as touché au moteur, `npm run eval` sur
       `fixtures/synthetic`, `data/annotations/real`, `data/annotations/motogp20` + test
       navigateur.
@@ -652,8 +670,10 @@ jeu/format, il faut ajouter un détecteur + une politique d'encre + de la vérit
 parser à l'aveugle côté site.
 
 **Q : Et les captures plein écran ?**
-R : Refusées proprement aujourd'hui (`not_cropped_scoreboard`). Un auto-crop déterministe
-est une piste future ; en attendant, demande à l'utilisateur de recadrer (guide fourni).
+R : Les écrans de résultats **MotoGP 20 complets** (non recadrés) sont acceptés
+automatiquement. Pour **MotoGP 24**, le plein écran est refusé proprement
+(`not_cropped_scoreboard`) : demande à l'utilisateur de recadrer le bloc. Un écran sans
+tableau (HUD, menu) reste refusé de la même façon, jamais de lignes inventées.
 
 **Q : `driver` est faux, est-ce grave ?**
 R : Non. Le pilote est **optionnel/indicatif** ; la seule source fiable est le numéro

@@ -65,7 +65,7 @@ describe('MotoGP 20 ink background modes', () => {
     expect(motogp20InkOptions(0, 'number')).toMatchObject({ badgeIsolation: false });
     expect(motogp20InkOptions(1, 'number')).toEqual({ badgeInsetFraction: 0.14 });
     expect(motogp20InkOptions(0, 'pos')).toMatchObject({ background: 'localMedian' });
-    expect(motogp20InkOptions(1, 'pos')).toMatchObject({ background: 'polyFit', autoContrast: true });
+    expect(motogp20InkOptions(1, 'pos')).toMatchObject({ background: 'edgeInterp', autoContrast: true });
     expect(motogp20InkOptions(1, 'result')).toMatchObject({ background: 'localOpen' });
     expect(motogp20InkOptions(1, 'bestLap')).toMatchObject({ background: 'polyFit' });
   });
