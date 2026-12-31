@@ -83,7 +83,7 @@ def levenshtein(a: str, b: str) -> int:
 
 
 @torch.no_grad()
-def evaluate(model: nn.Module, loader: DataLoader, chars: str) -> dict:
+def evaluate(model: nn.Module, loader: DataLoader, chars: str, freeze_bn: bool = False) -> dict:
     model.eval()
     exact = 0
     total = 0
@@ -103,8 +103,22 @@ def evaluate(model: nn.Module, loader: DataLoader, chars: str) -> dict:
             exact += int(pred == ref)
             edits += levenshtein(pred, ref)
             length += len(ref)
-    model.train()
+    train_mode(model, freeze_bn)
     return {"exact": exact / max(1, total), "cer": edits / max(1, length), "n": total}
+
+
+def train_mode(model: nn.Module, freeze_bn: bool) -> None:
+    """Switch to train mode, optionally keeping BatchNorm in eval mode.
+
+    Checkpoints imported from the delivered ONNX models have folded BatchNorm
+    layers stored as identity; letting them recompute batch statistics while
+    fine-tuning would corrupt the folded convolution weights' behaviour.
+    """
+    model.train()
+    if freeze_bn:
+        for module in model.modules():
+            if isinstance(module, nn.BatchNorm2d):
+                module.eval()
 
 
 def lr_at(step: int, total_steps: int, base_lr: float, warmup: int = 80) -> float:
@@ -151,6 +165,8 @@ def main() -> None:
     ap.add_argument("--real-ratio", type=float, default=0.3, help="share of real crops per batch (0..1)")
     ap.add_argument("--real-val", type=str, default=None, help="exported real crops .json path(s) for validation, comma-separated")
     ap.add_argument("--trained-on", type=str, default="synthetic-v1", help="manifest provenance label")
+    ap.add_argument("--freeze-bn", action="store_true", help="keep BatchNorm in eval mode (ONNX-imported init)")
+    ap.add_argument("--freeze-cnn", action="store_true", help="freeze the CNN feature extractor (train GRU/FC only)")
     args = ap.parse_args()
 
     set_seed(args.seed)
@@ -206,10 +222,16 @@ def main() -> None:
         init_ckpt = torch.load(args.init, map_location="cpu", weights_only=False)
         model.load_state_dict(init_ckpt["model"])
         print(f"Initialized from {args.init} (step {init_ckpt.get('step')})")
+    if args.freeze_cnn:
+        for param in model.cnn.parameters():
+            param.requires_grad = False
     print(f"Task={task} width={width} chars={len(chars)} params={count_parameters(model):,}")
+    print(f"Trainable params: {sum(p.numel() for p in model.parameters() if p.requires_grad):,}")
     print(f"Run dir: {run_dir}")
 
-    optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=1e-4)
+    optimizer = torch.optim.AdamW(
+        [p for p in model.parameters() if p.requires_grad], lr=args.lr, weight_decay=1e-4
+    )
     ctc = nn.CTCLoss(blank=0, zero_infinity=True)
 
     best_exact = -1.0
@@ -221,7 +243,7 @@ def main() -> None:
     step = 0
     running_loss = 0.0
     running_n = 0
-    model.train()
+    train_mode(model, args.freeze_bn)
 
     for x, targets, target_lengths in train_loader:
         if step >= args.steps:
@@ -251,8 +273,12 @@ def main() -> None:
             running_loss, running_n = 0.0, 0
 
         if step % args.val_every == 0 or step == args.steps:
-            metrics = evaluate(model, val_loader, chars)
-            real_metrics = evaluate(model, real_val_loader, chars) if real_val_loader is not None else None
+            metrics = evaluate(model, val_loader, chars, args.freeze_bn)
+            real_metrics = (
+                evaluate(model, real_val_loader, chars, args.freeze_bn)
+                if real_val_loader is not None
+                else None
+            )
             elapsed = time.time() - t0
             record = {"step": step, "loss": None, "val": metrics, "elapsed_s": round(elapsed, 1)}
             if real_metrics is not None:

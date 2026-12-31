@@ -119,6 +119,11 @@ export function detectLayoutMotogp20(image: RGBAImage): LayoutResult | null {
   const grid = findMotogp20Grid(image);
   if (!grid) return null;
   const { pitch, c0, scale, badgeCenterX: cx, badgeWidth } = grid;
+  // A MotoGP 20 badge is 42/61.3 ≈ 0.685× the row pitch. MotoGP 24 fullscreen
+  // tables have badges ≈ as wide as their pitch and used to trap the broader
+  // grid search (half-pitch alias); reject scales that don't match the badge.
+  const expectedBadge = MOTOGP20_REFERENCE_BADGE_WIDTH * scale;
+  if (badgeWidth < expectedBadge * 0.8 || badgeWidth > expectedBadge * 1.3) return null;
   const { width, height } = image;
 
   const rows: RowGeometry[] = [];

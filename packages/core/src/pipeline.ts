@@ -1,6 +1,7 @@
 import { INPUT_WIDTHS, extractCellInk } from './ink';
 import { refineUncertainCells } from './consensus';
 import { detectLayout } from './layout';
+import { motogp24FullscreenInkOptions } from './layoutMotogp24Fullscreen';
 import { motogp20InkOptions } from './layoutMotogp20';
 import {
   parseBestLap,
@@ -99,7 +100,11 @@ export async function recognizeScoreboard(
       // MotoGP 20 shows P1's number as a custom sticker on the left card,
       // not as a clean badge: use plain ink extraction for it.
       const extraction =
-        layout.game === 'motogp20' ? motogp20InkOptions(row.index, kind) : undefined;
+        layout.game === 'motogp20'
+          ? motogp20InkOptions(row.index, kind)
+          : layout.fullscreen
+            ? motogp24FullscreenInkOptions(kind)
+            : undefined;
       const crop: InkCrop = extractCellInk(
         image,
         row.cells[kind],

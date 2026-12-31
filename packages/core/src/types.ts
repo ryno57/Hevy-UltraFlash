@@ -152,6 +152,8 @@ export interface LayoutResult {
   warnings: string[];
   /** Layout family that matched the image. */
   game?: GameKind;
+  /** True when a fullscreen results screen matched (MotoGP 24 only). */
+  fullscreen?: boolean;
   rows: RowGeometry[];
   rowPitch: number;
   scale: number;

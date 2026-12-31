@@ -191,7 +191,7 @@ const ROW_MIN_BADGE_TO_POS_RATIO = 1.8;
  * Fraction of pixels that stand out from their column background (median over
  * the row band) inside [x0, x1) x [y0, y1). Sampled every 2 px for speed.
  */
-function zoneInkFraction(
+export function zoneInkFraction(
   image: RGBAImage,
   x0: number,
   x1: number,

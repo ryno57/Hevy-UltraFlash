@@ -1,6 +1,6 @@
 {
   "name": "hevy-ultraflash",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "private": true,
   "type": "module",
   "description": "Ultra-light on-device OCR for racing game result screenshots (MotoGP 20 / 24).",

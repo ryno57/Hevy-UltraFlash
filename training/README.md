@@ -62,7 +62,7 @@ Sur Windows, si `npm` est bloqué par la politique PowerShell, utilise `npm.cmd`
 
 | Modèle | Fichier | Taille | Version poids | Entraînement | Val exact | Params |
 |---|---|---|---|---|---|---|
-| numeric | `ultraflash-numeric.onnx` | 839 Ko | 1.3.0 | synthétique v1 + fine-tune réel v1 (MotoGP 24) + fine-tune mixte v1.3.0 (MotoGP 24 + MotoGP 20) | 99,69 % synthétique · 99,76 % crops réels (828/830, in-sample) | 213 785 |
+| numeric | `ultraflash-numeric.onnx` | 839 Ko | 1.6.0 | synthétique v1 + fine-tune réel MotoGP 24 / MotoGP 20 + fine-tune écrans plein écran MotoGP 20 + MotoGP 24 (1 641 crops) | 100 % synthétique · 99,51 % crops réels plein écran (in-sample) | 213 785 |
 | names | `ultraflash-names.onnx` | 966 Ko | 1.0.0 (inchangé) | synthétique v1 | 97,25 % (step 3200, CER 0,37 %) | 246 209 |
 
 Évaluation bout-en-bout sur les 6 fixtures synthétiques commitées (62 lignes, `npm run eval`) :
@@ -91,6 +91,17 @@ Lignes cœur exactes : 62/62 (100 %) ; tous champs inclus pilote : 61/62. Latenc
 - **Protocole** : reprise du `best.pt` v1.2.0 (`numeric-ft-real`, step 1200), mélange **60 % synthétique / 40 % réel** (`--real-meta "real-numeric-all.json,motogp20-numeric.json" --real-ratio 0.4`), 1400 steps, batch 32, lr `3e-4`, seed 23, `trainedOn: synthetic-v1+real-v1+motogp20-v1`.
 - **Résultat** : meilleur checkpoint step 1000 — synthétique 99,69 %, réel 828/830 (99,76 %). Export `ultraflash-numeric.onnx` 839 Ko (parité ONNX 5,7e-6), `manifest.modelVersion 1.3.0`.
 - **Effet bout-en-bout** : MotoGP 20 passe de 67/84 (79,8 %) à **73/84 (86,9 %)** lignes cœur (positions 100 %, résultat 100 %, meilleur tour 98,8 %, badges P2+ 74/74, stickers P1 lus 10/10 mais toujours signalés par politique) ; MotoGP 24 reste à **126/126 (100 %)** et le synthétique à 62/62. ⚠️ in-sample : à confirmer sur de nouvelles captures.
+
+### Fine-tune écrans plein écran v1.6.0 (MotoGP 20 + MotoGP 24)
+
+- **Environnement** : Python 3.12 + PyTorch CPU (`torch 2.16.0+cpu`) + `requirements.txt`.
+- **Reprise des poids 1.3.0 sans ancien checkpoint** : `python training/import_onnx.py --task numeric --onnx apps/web/public/models/ultraflash-numeric.onnx --out training/runs/imported-numeric-1.3.0.pt` (lit les poids ONNX, déplie les BatchNorm repliées en identité, réordonne les portes GRU ONNX z/r/h → PyTorch r/z/n, vérifie la parité : 8,2e-5). Idem `names` (parité 1,7e-4).
+- **Données locales** (ignorées par git) : annotations `data/annotations/fullscreen_motogp20/` (34 captures, 295 lignes) et `data/annotations/fullscreen_motogp24/` (14 captures, 130 lignes), relues à l'écran / recoupées ; labels P1 MotoGP 20 stickers laissés vides (non fiables), 2 corrections manuelles (badge Aragon `77`, placeholder Valence `--:--.---`). Export `npm run export-real -- --task numeric --dataset data/annotations/fullscreen_motogp20 --out training/.cache/fullscreen-motogp20-numeric` (1 128 crops) et idem `fullscreen_motogp24` (513 crops, politique `localOpen(5)` pour `bestLap`).
+- **Protocole final** : init `imported-numeric-1.3.0.pt`, `--real-meta "training/.cache/fullscreen-motogp20-numeric.json,training/.cache/fullscreen-motogp24-numeric.json" --real-ratio 0.5 --real-val <mêmes fichiers> --steps 500 --batch-size 32 --lr 1.5e-4 --freeze-bn --seed 42`. `--freeze-bn` est indispensable pour un checkpoint importé d'ONNX (sinon les BatchNorm identité recalculent des statistiques de batch et dégradent le modèle). `--freeze-cnn` existe aussi (essais non retenus).
+- **Résultat** : meilleur checkpoint step 400 — exact réel **99,51 % (1 633/1 641)**, synthétique 100 %, ONNX 839 Ko (parité 8,6e-6), `modelVersion 1.6.0`. Crop brut : MotoGP 20 1 114 → **1 120/1 128**, MotoGP 24 511 → **513/513**. ⚠️ In-sample sur les nouveaux écrans (les captures ont servi au fine-tune) : les essais avec holdout (exp5–exp8) montrent que le fine-tune seul n'améliore pas la généralisation hors circuits vus — les gains robustes viennent du détecteur MotoGP 24 plein écran + `localOpen(5)` et du consensus ; le fine-tune consolide les styles/échelles des nouveaux écrans.
+- **Pièges vus** : réentraîner sans `--freeze-bn` ou avec un `--real-ratio` trop élevé fait régresser les badges MotoGP 20 (artefacts `!` lus comme chiffres : `77`→`771`, `27`→`27L`) ; toujours valider sur les crops numériques des deux jeux et les fixtures.
+
+> **UltraFlash 1.6.0** : fine-tune **in-sample** sur ces écrans plein écran (captures utilisées pour l'entraînement) ; les essais avec circuits tenus à l'écart montrent que les gains robustes viennent surtout du détecteur MotoGP 24 plein écran + `localOpen(5)` et du consensus, le fine-tune consolidant les styles/échelles — à reconfirmer sur de nouvelles captures.
 
 ## Fine-tune sur données réelles (outillage en place)
 

@@ -2,6 +2,19 @@
 
 Toutes les évolutions notables sont listées ici. Format des commits : `Build X.Y.Z — résumé`.
 
+## Build 1.6.0 — 2026-12-31
+
+### Écrans MotoGP 24 complets + UltraFlash numérique 1.6.0 (fine-tune nouveaux écrans)
+
+- **MotoGP 24 plein écran accepté** (`layoutMotogp24Fullscreen.ts`) : détection de la table à droite (carte pilote à gauche ignorée) par colonne de badges saturés + grille de lignes (peigne robuste aux badges manquants/gris, ligne P1 surlignée en rouge), contenu vérifié dans les zones résultat/meilleur tour ; la ligne pole à résultat vide et les positions avec trou d'affichage (ex. 1..5 puis 7,8) sont conservées telles quelles. `detectLayout` bascule sur ce détecteur quand le détecteur recadré échoue. Colonnes = profil MotoGP 24 par défaut (mêmes offsets relatifs au centre de badge et au pitch, échelle 0,50 ou 1,03 sur le corpus).
+- **Politique d'encre MotoGP 24 plein écran** : `bestLap` en `localOpen` (rayon 5) au lieu du fond médian par colonne — les tuiles de meilleur tour sur ligne surlignée sont lues **130/130 exactes** (avant : 4 erreurs acceptées + des rejets sur les 14 captures). Les autres colonnes gardent la politique par défaut (déjà 100 % exactes).
+- **Environnement d'entraînement créé** : Python 3.12 + PyTorch CPU + dépendances `training/requirements.txt` installés ; `training/import_onnx.py` réimporte les poids ONNX livrés (1.3.0) dans des checkpoints PyTorch (parité max 8,2e-5 numeric / 1,7e-4 names) pour repartir du modèle existant sans ancien `.pt`.
+- **Fine-tune `numeric` 1.6.0 sur les nouveaux écrans des deux jeux** : annotations locales des 34 captures plein écran MotoGP 20 (295 lignes) + 14 captures MotoGP 24 plein écran (130 lignes) ; **1 641 crops numériques réels exportés** (1 128 MotoGP 20 + 513 MotoGP 24) avec la politique d'encre d'inférence ; mélange 50 % réel / 50 % synthétique, reprise du checkpoint importé 1.3.0, BatchNorm gelée (`--freeze-bn`), 500 steps, batch 32, lr 1,5e-4, seed 42 ; meilleur checkpoint step 400 : **exact réel 99,51 % (1 633/1 641)**, exact synthétique 100 % ; export `ultraflash-numeric.onnx` 839 Ko (parité ONNX 8,6e-6), `manifest.modelVersion` **1.6.0**, `trainedOn: synthetic-v1+real-v1+motogp20-v1+fullscreen-m20-v1+fullscreen-m24-v1`.
+- **Effet du fine-tune (exact crop brut)** : MotoGP 20 1 114 → **1 120/1 128** (positions 294/294, numéros 261/261, résultats 278/278, meilleurs tours 287/295) ; MotoGP 24 511 → **513/513** (100 %). `names` reste synthétique v1.0.0 (pilote optionnel).
+- **Bout en bout** : fixtures synthétiques **62/62 (100 %)** inchangé ; MotoGP 24 plein écran **130/130 lignes cœur** (100 %, 0 fausse acceptation) ; MotoGP 20 plein écran 259/295 lignes cœur comptées (numéros P1 volontairement sans vérité — stickers ; positions 99,7 %, résultats 100 %, meilleurs tours 99,7 %, 0 fausse acceptation, seuls 2 signalements légitimes : position illisible et outlier écran). Latence moyenne ~90 ms (MotoGP 24 plein écran) / ~133 ms (MotoGP 20 plein écran) sur Node.
+- **Outillage** : `training/train.py` gagne `--freeze-bn` (BatchNorm identité des poids importés ONNX) et `--freeze-cnn` (option) ; `tools/export-real-crops.ts` applique la politique plein écran MotoGP 24.
+- **Tests** : **100 tests** (+3 `layoutMotogp24Fullscreen.test.ts` : détection table/badges, ligne au badge manquant, politique d'encre). Docs mises à jour (`README`, `AGENTS`, `INTEGRATION`, `training/README`, `data/README`).
+
 ## Build 1.5.0 — 2026-12-31
 
 ### Raffinement par consensus des cellules incertaines (moteur)

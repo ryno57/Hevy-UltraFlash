@@ -6,6 +6,7 @@ import {
   INPUT_HEIGHT,
   INPUT_WIDTHS,
   motogp20InkOptions,
+  motogp24FullscreenInkOptions,
   type CellKind,
   type GroundTruth,
 } from '@hevy/core';
@@ -119,7 +120,12 @@ for (const labelFile of labelFiles) {
         skippedBlank++;
         continue;
       }
-      const extraction = layout.game === 'motogp20' ? motogp20InkOptions(rowIdx, kind) : undefined;
+      const extraction =
+        layout.game === 'motogp20'
+          ? motogp20InkOptions(rowIdx, kind)
+          : layout.fullscreen
+            ? motogp24FullscreenInkOptions(kind)
+            : undefined;
       const crop = extractCellInk(image, rowGeo.cells[kind], kind, width, undefined, extraction);
       if (crop.empty) {
         skippedEmpty++;

@@ -1,5 +1,6 @@
 import { INPUT_WIDTHS, extractCellInk, type ExtractInkOptions } from './ink';
 import { motogp20InkOptions } from './layoutMotogp20';
+import { motogp24FullscreenInkOptions } from './layoutMotogp24Fullscreen';
 import { STATUS_CODES, isPlaceholder, parseGapMs, parseLapGap, parseTimeMs } from './parse';
 import { shiftCrop, thresholdForKind } from './tta';
 import type {
@@ -290,6 +291,16 @@ const M24_VARIANTS: Record<CellKind, Array<{ id: string; options: ExtractInkOpti
   ],
 };
 
+function inkOptionsFor(
+  layout: LayoutResult,
+  rowIndex: number,
+  kind: CellKind,
+): ExtractInkOptions | undefined {
+  if (layout.game === 'motogp20') return motogp20InkOptions(rowIndex, kind);
+  if (layout.fullscreen) return motogp24FullscreenInkOptions(kind);
+  return undefined;
+}
+
 function candidateVariants(game: GameKind | undefined, kind: CellKind): VariantSpec[] {
   if (game === 'motogp20') {
     if (kind === 'pos') {
@@ -427,7 +438,7 @@ export async function refineUncertainCells(
     const primary = recognitions.get(key);
     if (!primary) continue;
     if (!needsRefinement(cell, primary, thresholds, layout.game)) continue;
-    const primaryOptions = layout.game === 'motogp20' ? motogp20InkOptions(cell.row, cell.kind) : undefined;
+    const primaryOptions = inkOptionsFor(layout, cell.row, cell.kind);
     const state: CellState = {
       cell,
       primary,
@@ -461,7 +472,7 @@ export async function refineUncertainCells(
   // Stage 1: alternative background extractions for every uncertain cell.
   const pending: PendingReading[] = [];
   states.forEach((state, stateIndex) => {
-    const opts = layout.game === 'motogp20' ? motogp20InkOptions(state.cell.row, state.cell.kind) : undefined;
+    const opts = inkOptionsFor(layout, state.cell.row, state.cell.kind);
     const task = state.cell.task;
     for (const spec of candidateVariants(layout.game, state.cell.kind)) {
       if (optionsKey(spec.options) === optionsKey(opts)) continue;

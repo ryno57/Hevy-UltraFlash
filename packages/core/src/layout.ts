@@ -1,5 +1,6 @@
 import { clamp, colorDistance, estimateRowBackgrounds } from './image';
 import { detectLayoutMotogp20 } from './layoutMotogp20';
+import { detectLayoutMotogp24Fullscreen } from './layoutMotogp24Fullscreen';
 import { DEFAULT_PROFILE, LAYOUT_CONSTANTS } from './profile';
 import type {
   Box,
@@ -213,7 +214,11 @@ export function detectLayout(
       };
     }
   }
-  return detectLayoutMotoGp24(image, overrides);
+  const cropped = detectLayoutMotoGp24(image, overrides);
+  if (cropped.ok || overrides) return cropped;
+  // Fullscreen MotoGP 24 results screen (rider on the left, table on the right).
+  const fullscreen = detectLayoutMotogp24Fullscreen(image);
+  return fullscreen ?? cropped;
 }
 
 /**
